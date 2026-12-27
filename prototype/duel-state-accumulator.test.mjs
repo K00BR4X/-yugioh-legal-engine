@@ -94,3 +94,57 @@ test("integrates DOM/Event Log matches as evidence without rewriting board state
 test("rejects malformed correlation evidence", () => {
   assert.throws(() => appendCorrelationEvidence(createDuelState(), {}), TypeError);
 });
+
+const emptyHands = () => [{ side: "player", count: 0, cards: [] }, { side: "opponent", count: 0, cards: [] }];
+const slot = (id, code = null) => ({ id, boardSide: "player", zone: "Monster Zone", slotIndex: Number(id.slice(-1)), occupied: true, cardCode: code, identityKnown: code !== null, visualBack: code === null, stats: [] });
+
+test("preserves an instance in the same slot and refines anonymous identity when revealed", () => {
+  const a = applyDomSnapshot(createDuelState(), { field: [slot("game-field-player-monster1", null)], hands: emptyHands() });
+  const id = a.field["game-field-player-monster1"].card.instanceId;
+  const b = applyDomSnapshot(a, { field: [slot("game-field-player-monster1", "123")], hands: emptyHands() });
+  assert.equal(b.field["game-field-player-monster1"].card.instanceId, id);
+  assert.equal(b.cardInstances[id].identityKey, "123");
+});
+
+test("preserves a uniquely observed known card moving between physical slots", () => {
+  const a = applyDomSnapshot(createDuelState(), { field: [slot("game-field-player-monster1", "123")], hands: emptyHands() });
+  const id = a.field["game-field-player-monster1"].card.instanceId;
+  const b = applyDomSnapshot(a, { field: [
+    { id: "game-field-player-monster1", boardSide: "player", zone: "Monster Zone", slotIndex: 1, occupied: false },
+    slot("game-field-player-monster2", "123")
+  ], hands: emptyHands() });
+  assert.equal(b.field["game-field-player-monster2"].card.instanceId, id);
+});
+
+test("does not transfer identity when identical copies move ambiguously", () => {
+  const a = applyDomSnapshot(createDuelState(), { field: [slot("game-field-player-monster1", "123"), slot("game-field-player-monster2", "123")], hands: emptyHands() });
+  const oldIds = [a.field["game-field-player-monster1"].card.instanceId, a.field["game-field-player-monster2"].card.instanceId];
+  const b = applyDomSnapshot(a, { field: [slot("game-field-player-monster3", "123"), slot("game-field-player-monster4", "123")], hands: emptyHands() });
+  const newIds = [b.field["game-field-player-monster3"].card.instanceId, b.field["game-field-player-monster4"].card.instanceId];
+  assert.equal(newIds.some(id => oldIds.includes(id)), false);
+});
+
+test("keeps a face-down instance only while it remains in the same slot", () => {
+  const a = applyDomSnapshot(createDuelState(), { field: [slot("game-field-player-monster1", null)], hands: emptyHands() });
+  const id = a.field["game-field-player-monster1"].card.instanceId;
+  const b = applyDomSnapshot(a, { field: [slot("game-field-player-monster1", null)], hands: emptyHands() });
+  assert.equal(b.field["game-field-player-monster1"].card.instanceId, id);
+  const c = applyDomSnapshot(b, { field: [slot("game-field-player-monster2", null)], hands: emptyHands() });
+  assert.notEqual(c.field["game-field-player-monster2"].card.instanceId, id);
+});
+
+test("a different visible passcode in the same slot creates a new instance", () => {
+  const a = applyDomSnapshot(createDuelState(), { field: [slot("game-field-player-monster1", "123")], hands: emptyHands() });
+  const oldId = a.field["game-field-player-monster1"].card.instanceId;
+  const b = applyDomSnapshot(a, { field: [slot("game-field-player-monster1", "456")], hands: emptyHands() });
+  assert.notEqual(b.field["game-field-player-monster1"].card.instanceId, oldId);
+});
+
+test("opponent hand backs remain counts and do not receive physical instance IDs", () => {
+  const state = applyDomSnapshot(createDuelState(), { field: [], hands: [
+    { side: "player", count: 0, cards: [] },
+    { side: "opponent", count: 2, cards: [{ cardCode: null, identityKnown: false }, { cardCode: null, identityKnown: false }] }
+  ] });
+  assert.deepEqual(Object.keys(state.cardInstances), []);
+  assert.equal(state.hands.opponent.unknownCount, 2);
+});
