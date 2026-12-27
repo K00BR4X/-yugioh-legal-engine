@@ -57,7 +57,9 @@ const inventoryCards: any[] = [];
 const observedField: any = {};
 function addInventoryCard(team: number, code: number, location: number,
   sequence: number, position: number, sourceZoneId?: string) {
-  inventoryCards.push({ team, duelist: 0, code, controller: team, location, sequence, position });
+  inventoryCards.push({ team, duelist: 0, code, identityKnown: true,
+    identityProvenance: "pinned_test_fixture_card_selection",
+    controller: team, location, sequence, position });
   if (sourceZoneId) {
     const isMonster = sourceZoneId.includes("-monster");
     observedField[sourceZoneId] = {
