@@ -4,7 +4,9 @@ import {
   createDuelState,
   applyDomSnapshot,
   appendEventEvidence,
+  appendCorrelationEvidence,
 } from "./duel-state-accumulator.mjs";
+import { correlateDomWithEventLog } from "./dom-event-correlator.mjs";
 import { reduceEventLog } from "./event-state-reducer.mjs";
 
 test("accumulates exact DOM slots without inventing physical columns", () => {
@@ -65,4 +67,30 @@ test("Event Log evidence is retained separately and does not mutate board invent
 test("rejects malformed snapshots and missing event reductions", () => {
   assert.throws(() => applyDomSnapshot(createDuelState(), {}), TypeError);
   assert.throws(() => appendEventEvidence(createDuelState(), {}), TypeError);
+});
+
+
+test("integrates DOM/Event Log matches as evidence without rewriting board state", () => {
+  const snapshot = {
+    field: [{ id: "game-field-player-monster3", boardSide: "player", zone: "Monster Zone", slotIndex: 3, occupied: true, cardCode: "31061682", identityKnown: true }],
+    hands: [{ side: "player", count: 0, cards: [] }, { side: "opponent", count: 0, cards: [] }],
+  };
+  const base = applyDomSnapshot(createDuelState(), snapshot);
+  const { state: logState } = reduceEventLog("[K0BR4X]: Kozmo Farmgirl was Summoned from the Hand");
+  const dom = {
+    changes: [
+      { type: "hand", side: "player", before: { cards: [{ cardCode: "31061682" }] }, after: { cards: [] } },
+      { type: "field", zone: "game-field-player-monster3", before: { zone: "Monster Zone", boardSide: "player", slotIndex: 3, cardCode: null }, after: { zone: "Monster Zone", boardSide: "player", slotIndex: 3, cardCode: "31061682" } },
+    ],
+  };
+  const correlation = correlateDomWithEventLog(dom, logState.zoneMovements, { "Kozmo Farmgirl": "31061682" });
+  const next = appendCorrelationEvidence(base, correlation);
+  assert.equal(next.eventEvidence.domEventCorrelations.length, 1);
+  assert.equal(next.eventEvidence.domEventCorrelations[0].causalCertainty, "not_established");
+  assert.equal(next.field["game-field-player-monster3"].card.cardCode, "31061682");
+  assert.equal(base.eventEvidence.domEventCorrelations.length, 0);
+});
+
+test("rejects malformed correlation evidence", () => {
+  assert.throws(() => appendCorrelationEvidence(createDuelState(), {}), TypeError);
 });
