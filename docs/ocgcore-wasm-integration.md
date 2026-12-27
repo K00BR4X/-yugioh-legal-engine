@@ -44,13 +44,23 @@ The wrapper repository and JSR page advertise MIT for the wrapper package. Howev
 
 This WASM build is an EDOPro core, not evidence that Dueling Nexus uses the same core, scripts, card database, ruleset or SEGOC behavior. It cannot attach to a running Nexus duel. Its first legitimate role is an isolated shadow simulator, initialized from a sufficiently complete reconstructed state. Legal actions are certified only relative to the exact pinned simulator configuration, not automatically as proof of Dueling Nexus parity.
 
+## Implementation status in this repository
+
+Implemented in `prototype/ocgcore-wasm-bridge.mjs`:
+- `createOcgcoreWasmBridgeFactory({ core, createDuelOptions })` creates a new duel handle for each replay branch while allowing one initialized WASM module to be reused.
+- Typed `OcgMessage` selection prompts are normalized into the shared prompt contract; typed `OcgResponse` objects are produced directly after reusing the project's response-choice validation.
+- The existing session adapter accepts a bridge-provided typed `respondToPrompt` method; the binary bridge path remains unchanged.
+- The bridge exposes field queries and fails closed for `SORT_CHAIN` response because the published wrapper's response union does not provide that response type.
+- Fake-core tests cover typed yes/no prompts, idle-command normalization, typed response submission, fresh duel handles and fail-closed unsupported responses.
+
+Not yet completed: the external WASM package is not installed or pinned in this repository, no real WASM binary has been instantiated in CI, and no compatible card database or script collection is bundled or loaded. The fake-core tests verify our adapter contract only.
+
 ## Recommended integration sequence
 
-1. Add a typed WASM bridge behind the existing session/replay factory without changing the binary bridge.
-2. Add fixture tests for every supported typed prompt and response family, comparing the normalized prompt semantics with the existing binary decoder/encoder where layouts overlap.
-3. Pin the package and core version; add a CI smoke test that creates, starts, processes and destroys a tiny deterministic duel.
-4. Add a reproducible, explicitly sourced card database and matching scripts; fail on missing card/script lookups.
-5. Run known rulings/duel fixtures through the core and compare results with Dueling Nexus observations. Keep parity status per feature/ruleset; do not claim general compatibility prematurely.
+1. Pin an exact `@n1xx1/ocgcore-wasm` release and integrity hash, then add a CI smoke test that instantiates the actual WASM binary.
+2. Add a reproducible, explicitly sourced card database and matching scripts; fail on missing card/script lookups.
+3. Build deterministic deck/field fixtures and test core startup, prompt processing, query results and cleanup against the real package.
+4. Run known rulings/duel fixtures through the core and compare results with Dueling Nexus observations. Keep parity status per feature/ruleset; do not claim general compatibility prematurely.
 
 ## Sources inspected
 
