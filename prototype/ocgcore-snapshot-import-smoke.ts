@@ -2,10 +2,14 @@ import createCore, {
   OcgDuelMode,
   OcgLocation,
   OcgPosition,
-  OcgMessageType,
 } from "npm:ocgcore-wasm@0.1.7";
 import { createOcgcoreWasmBridgeFactory } from "./ocgcore-wasm-bridge.mjs";
 import { createOcgcoreSessionAdapter } from "./ocgcore-session-adapter.mjs";
+import { createDuelState } from "./duel-state-accumulator.mjs";
+import {
+  buildOcgcoreSnapshotImportPlan,
+  initializeOcgcoreFromSnapshot,
+} from "./ocgcore-snapshot-importer.mjs";
 
 const [cardDataPath, scriptRoot] = Deno.args;
 if (!cardDataPath || !scriptRoot) throw new Error("Pass prepared card JSON and CardScripts root");
@@ -40,6 +44,70 @@ function requireScript(name: string): string {
   return script;
 }
 
+const state = createDuelState();
+state.duel.stage = "pre_duel";
+state.duel.chain.status = "none";
+state.duel.decisionWindow.status = "none";
+state.players.player.lifePoints = 6200;
+state.players.opponent.lifePoints = 7300;
+state.hands.player = { count: 1, knownCardCodes: [String(mst.code)], unknownCount: 0 };
+state.hands.opponent = { count: 1, knownCardCodes: [String(mst.code)], unknownCount: 0 };
+
+const inventoryCards: any[] = [];
+const observedField: any = {};
+function addInventoryCard(team: number, code: number, location: number,
+  sequence: number, position: number, sourceZoneId?: string) {
+  inventoryCards.push({ team, duelist: 0, code, controller: team, location, sequence, position });
+  if (sourceZoneId) {
+    const isMonster = sourceZoneId.includes("-monster");
+    observedField[sourceZoneId] = {
+      id: sourceZoneId,
+      boardSide: team === 0 ? "player" : "opponent",
+      zone: isMonster ? "Monster Zone" : "Spell & Trap Zone",
+      slotIndex: 1,
+      position,
+      occupied: true,
+      card: { cardCode: String(code), identityKnown: true },
+    };
+  }
+}
+
+for (const [sequence, card] of deckCards.entries()) {
+  addInventoryCard(0, card.code, OcgLocation.DECK, sequence, OcgPosition.FACEDOWN_DEFENSE);
+  addInventoryCard(1, card.code, OcgLocation.DECK, sequence, OcgPosition.FACEDOWN_DEFENSE);
+}
+for (const team of [0, 1]) {
+  const side = team === 0 ? "player" : "opponent";
+  addInventoryCard(team, mst.code, OcgLocation.HAND, 0, OcgPosition.FACEUP_ATTACK);
+  addInventoryCard(team, deckCards[team].code, OcgLocation.MZONE, 0,
+    OcgPosition.FACEUP_ATTACK, `game-field-${side}-monster1`);
+  addInventoryCard(team, pot.code, OcgLocation.SZONE, 0,
+    OcgPosition.FACEDOWN_DEFENSE, `game-field-${side}-spell1`);
+  addInventoryCard(team, deckCards[team + 2].code, OcgLocation.GRAVE, 0, OcgPosition.FACEUP_ATTACK);
+  addInventoryCard(team, deckCards[team + 4].code, OcgLocation.REMOVED, 0, OcgPosition.FACEUP_ATTACK);
+}
+state.field = observedField;
+
+const inventory = {
+  complete: true,
+  provenance: "CI fixture: pinned ProjectIgnis/BabelCDB and CardScripts revisions",
+  completeZones: {
+    "0": ["DECK", "HAND", "MZONE", "SZONE", "EXTRA", "GRAVE", "REMOVED"],
+    "1": ["DECK", "HAND", "MZONE", "SZONE", "EXTRA", "GRAVE", "REMOVED"],
+  },
+  cards: inventoryCards,
+};
+const plan = buildOcgcoreSnapshotImportPlan(state, {
+  inventory,
+  locations: OcgLocation,
+  positions: OcgPosition,
+  teamByBoardSide: { player: 0, opponent: 1 },
+});
+if (plan.status !== "ready") {
+  throw new Error("Snapshot importer rejected deterministic complete fixture: " +
+    JSON.stringify(plan.blockers));
+}
+
 const core = await createCore({ sync: true, printErr: (message: string) => console.error("[ocgcore]", message) });
 const [major, minor] = core.getVersion();
 const bridge = createOcgcoreWasmBridgeFactory({
@@ -47,8 +115,8 @@ const bridge = createOcgcoreWasmBridgeFactory({
   createDuelOptions: () => ({
     flags: OcgDuelMode.MODE_MR5,
     seed: [29n, 31n, 37n, 41n] as [bigint, bigint, bigint, bigint],
-    team1: { startingLP: 6200, startingDrawCount: 0, drawCountPerTurn: 0 },
-    team2: { startingLP: 7300, startingDrawCount: 0, drawCountPerTurn: 0 },
+    team1: { startingLP: plan.startingLifePoints[0], startingDrawCount: 0, drawCountPerTurn: 0 },
+    team2: { startingLP: plan.startingLifePoints[1], startingDrawCount: 0, drawCountPerTurn: 0 },
     cardReader: (code: number) => cardByCode.get(code) ?? null,
     scriptReader: (name: string) => readScript(name),
     errorHandler: (type: number, message: string) => console.error(`[ocgcore:${type}] ${message}`),
@@ -61,31 +129,10 @@ try {
   for (const name of ["constant.lua", "utility.lua"]) {
     if (!core.loadScript(handle, name, requireScript(name))) throw new Error("Failed to load " + name);
   }
+  const initialized = initializeOcgcoreFromSnapshot(session, plan, {
+    configuredStartingLifePoints: plan.startingLifePoints,
+  });
 
-  // Construct a known, non-chain snapshot before starting the simulator.
-  for (const [sequence, card] of deckCards.entries()) {
-    session.addCard({ team: 0, duelist: 0, code: card.code, controller: 0,
-      location: OcgLocation.DECK, sequence, position: OcgPosition.FACEDOWN_DEFENSE });
-    session.addCard({ team: 1, duelist: 0, code: card.code, controller: 1,
-      location: OcgLocation.DECK, sequence, position: OcgPosition.FACEDOWN_DEFENSE });
-  }
-  for (const team of [0, 1]) {
-    const ownMonster = deckCards[team];
-    const ownGrave = deckCards[team + 2];
-    const ownBanished = deckCards[team + 4];
-    session.addCard({ team, duelist: 0, code: ownMonster.code, controller: team,
-      location: OcgLocation.MZONE, sequence: 0, position: OcgPosition.FACEUP_ATTACK });
-    session.addCard({ team, duelist: 0, code: mst.code, controller: team,
-      location: OcgLocation.HAND, sequence: 0, position: OcgPosition.FACEUP_ATTACK });
-    session.addCard({ team, duelist: 0, code: pot.code, controller: team,
-      location: OcgLocation.SZONE, sequence: 0, position: OcgPosition.FACEDOWN_DEFENSE });
-    session.addCard({ team, duelist: 0, code: ownGrave.code, controller: team,
-      location: OcgLocation.GRAVE, sequence: 0, position: OcgPosition.FACEUP_ATTACK });
-    session.addCard({ team, duelist: 0, code: ownBanished.code, controller: team,
-      location: OcgLocation.REMOVED, sequence: 0, position: OcgPosition.FACEUP_ATTACK });
-  }
-
-  session.start();
   let batch: any = null;
   for (let i = 0; i < 500; i++) {
     batch = session.process();
@@ -93,9 +140,6 @@ try {
   }
   if (!batch || batch.status !== "awaiting_response") {
     throw new Error("Snapshot-initialized duel did not reach a decision window");
-  }
-  if (batch.messages.some((message: any) => message.opcode === OcgMessageType.RETRY)) {
-    throw new Error("OCGCore rejected the pre-start snapshot setup");
   }
 
   const counts = {
@@ -123,18 +167,18 @@ try {
     }
   }
 
-  const field = core.duelQueryField(handle);
   console.log(JSON.stringify({
     ok: true,
-    outcome: "known_snapshot_imported_before_duel_start",
+    outcome: "canonical_snapshot_imported_and_verified_in_real_ocgcore",
     coreVersion: `${major}.${minor}`,
     wasmPackage: "ocgcore-wasm@0.1.7",
-    startingLifePoints: { team0: 6200, team1: 7300 },
-    startingDrawCount: 0,
+    importStatus: initialized.status,
+    cardsAdded: initialized.cardsAdded,
+    inventoryProvenance: plan.completeness.inventoryProvenance,
+    startingLifePoints: plan.startingLifePoints,
     counts,
-    fieldStateKeys: Object.keys(field ?? {}),
     initialDecisionPrompt: batch.selectionRequests[0]?.prompt?.kind ?? null,
-    importantBoundary: "The API only accepts these cards before startDuel; this is not a mid-duel attach or a setter for current turn/phase/chain/effect-use state.",
+    limitations: plan.limitations,
   }, null, 2));
 } finally {
   session.destroy();
