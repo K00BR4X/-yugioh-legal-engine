@@ -74,11 +74,11 @@ Not yet completed: the external WASM package is not installed or pinned in this 
 
 ## Pinned real-core smoke fixture
 
-The repository now includes a GitHub Actions job that downloads the following exact upstream revisions into the ephemeral runner (nothing is committed or uploaded as an artifact):
+The repository now includes a GitHub Actions job that downloads the following exact upstream revisions into the ephemeral runner (nothing is committed or uploaded as an artifact). The smoke runner uses the npm distribution rather than the JSR mirror: JSR 0.1.6 currently exposes the source module through an `export *` barrel that omits the default `createCore` initializer, whereas npm 0.1.7 exposes the documented default import.
 
 | Component | Pinned revision |
 |---|---|
-| `@n1xx1/ocgcore-wasm` | JSR `0.1.6`; wrapper source commit `8a26b48295efae57ac5e41fa3cef29ca389d0788` |
+| `ocgcore-wasm` | npm `0.1.7`; wrapper source commit `70003ac4ffc55c32f4061d405a926a693ee2cc6a` |
 | EDOPro `ygopro-core` submodule | `1e3bcfd95560eea7bddd00ef79a13b247d9a6585` |
 | ProjectIgnis/BabelCDB | `16eb696437fafa64de5c35b9149ca74fa2f6a4ad` |
 | ProjectIgnis/CardScripts | `ca76cb2d7c7cffb886d6dea1548a34129e9cb8c4` |
@@ -93,3 +93,6 @@ Files:
 The fixture is a simulator smoke test, not a banlist-valid constructed deck and not a ruling/parity suite. It does not test effect-script execution, Extra Deck mechanics, modern TCG/OCG differences, hidden-information reconstruction, or Dueling Nexus compatibility. Passing it establishes only that this pinned EDOPro core distribution can initialize, process a vanilla-monster duel and accept a typed response with the pinned data files.
 
 The database and script repositories are fetched only in CI and are not redistributed by this project. ProjectIgnis CardScripts is AGPL-3.0-or-later; the core is AGPL-3.0-or-later. Review their notices and source obligations before distributing a combined executable or service. BabelCDB card data is likewise treated as an external upstream resource, not copied into this repository.
+
+
+The JSR 0.1.6 mirror remains documented as an alternative distribution, but the smoke job intentionally uses the npm 0.1.7 build because it provides the default initializer required by the example API. Package provenance identifies wrapper source commit `70003ac4ffc55c32f4061d405a926a693ee2cc6a`; its submodule pointer is the EDOPro core revision listed above.
