@@ -12,6 +12,7 @@ class Reader {
     }
   }
   u8() { this.ensure(1); return this.view.getUint8(this.offset++); }
+  u16() { this.ensure(2); const n = this.view.getUint16(this.offset, true); this.offset += 2; return n; }
   u32() { this.ensure(4); const n = this.view.getUint32(this.offset, true); this.offset += 4; return n; }
   u64() {
     this.ensure(8);
@@ -34,7 +35,7 @@ class Reader {
   }
 }
 
-function count(value, label) {
+function countValue(value, label) {
   if (value > 4096) throw new RangeError(`Unreasonable ${label} count: ${value}`);
   return value;
 }
@@ -78,7 +79,7 @@ export function decodeOcgcoreSelectionMessage(message) {
     }
     case OCG_MESSAGE.SELECT_OPTION: {
       const player = r.u8();
-      const optionCount = count(r.u8(), "option");
+      const optionCount = countValue(r.u8(), "option");
       const options = Array.from({ length: optionCount }, () => r.u64());
       prompt = { kind: "option", player, options };
       break;
@@ -96,7 +97,7 @@ export function decodeOcgcoreSelectionMessage(message) {
       const forced = r.u8() !== 0;
       const ownHintTiming = r.u32();
       const opponentHintTiming = r.u32();
-      const n = count(r.u32(), "chain candidate");
+      const n = countValue(r.u32(), "chain candidate");
       const candidates = Array.from({ length: n }, () => ({
         ...readCardRef(r),
         description: r.u64(),
@@ -121,6 +122,79 @@ export function decodeOcgcoreSelectionMessage(message) {
         kind: message.opcode === OCG_MESSAGE.SELECT_CARD ? "card_selection" : "tribute_selection",
         player, cancelable, min, max, candidates,
       };
+      break;
+    }
+    case OCG_MESSAGE.SELECT_PLACE:
+    case OCG_MESSAGE.SELECT_DISFIELD: {
+      const player = r.u8();
+      const count = r.u8();
+      const forbiddenMask = r.u32();
+      const slotGroups = [
+        { shift: 0, bits: 0x7f, controller: player, location: 4, sequences: [0,1,2,3,4,5,6] },
+        { shift: 8, bits: 0x1f, controller: player, location: 8, sequences: [0,1,2,3,4] },
+        { shift: 14, bits: 0x3, controller: player, location: 8, sequences: [6,7] },
+        { shift: 16, bits: 0x7f, controller: 1-player, location: 4, sequences: [0,1,2,3,4,5,6] },
+        { shift: 24, bits: 0x1f, controller: 1-player, location: 8, sequences: [0,1,2,3,4] },
+        { shift: 30, bits: 0x3, controller: 1-player, location: 8, sequences: [6,7] },
+      ];
+      const candidates = [];
+      for (const group of slotGroups) {
+        for (let bit = 0; bit < group.sequences.length; bit++) {
+          const maskBit = 1 << (group.shift + bit);
+          if ((group.bits & (1 << bit)) && !(forbiddenMask & maskBit)) {
+            candidates.push({ controller: group.controller, location: group.location, sequence: group.sequences[bit], maskBit });
+          }
+        }
+      }
+      prompt = { kind: message.opcode === OCG_MESSAGE.SELECT_PLACE ? "place_selection" : "disable_field_selection",
+        player, count, forbiddenMask, candidates, candidateCompleteness: "decoded_from_v11_zone_mask" };
+      break;
+    }
+    case OCG_MESSAGE.SELECT_COUNTER: {
+      const player = r.u8();
+      const counterType = r.u16();
+      const count = r.u16();
+      const n = countValue(r.u32(), "counter card");
+      const candidates = Array.from({ length: n }, () => ({
+        code: r.u32(), controller: r.u8(), location: r.u8(), sequence: r.u8(), availableCounters: r.u16(),
+      }));
+      prompt = { kind: "counter_selection", player, counterType, count, candidates };
+      break;
+    }
+    case OCG_MESSAGE.SELECT_SUM: {
+      const player = r.u8();
+      const mode = r.u8();
+      const target = r.u32();
+      const min = r.u32();
+      const max = r.u32();
+      const mustCount = countValue(r.u32(), "mandatory sum card");
+      const mustSelect = Array.from({ length: mustCount }, () => ({ ...readCardRef(r), sumParam: r.u32() }));
+      const candidateCount = countValue(r.u32(), "sum candidate");
+      const candidates = Array.from({ length: candidateCount }, () => ({ ...readCardRef(r), sumParam: r.u32() }));
+      prompt = { kind: "sum_selection", player, mode, target, min, max, mustSelect, candidates };
+      break;
+    }
+    case OCG_MESSAGE.SELECT_UNSELECT_CARD: {
+      const player = r.u8();
+      const finishable = r.u8() !== 0;
+      const cancelable = r.u8() !== 0;
+      const min = r.u32();
+      const max = r.u32();
+      const selectedCount = countValue(r.u32(), "selectable card");
+      const selectable = Array.from({ length: selectedCount }, () => readCardRef(r));
+      const unselectCount = countValue(r.u32(), "unselectable card");
+      const unselectable = Array.from({ length: unselectCount }, () => readCardRef(r));
+      prompt = { kind: "select_unselect_card", player, finishable, cancelable, min, max, selectable, unselectable };
+      break;
+    }
+    case OCG_MESSAGE.SORT_CARD:
+    case OCG_MESSAGE.SORT_CHAIN: {
+      const player = r.u8();
+      const n = countValue(r.u32(), "sort card");
+      const cards = Array.from({ length: n }, () => ({
+        code: r.u32(), controller: r.u8(), location: r.u32(), sequence: r.u32(),
+      }));
+      prompt = { kind: message.opcode === OCG_MESSAGE.SORT_CHAIN ? "sort_chain" : "sort_card", player, cards };
       break;
     }
     case OCG_MESSAGE.SELECT_IDLECMD: {
