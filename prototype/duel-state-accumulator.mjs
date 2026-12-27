@@ -31,8 +31,9 @@ export function createDuelState() {
       decisionWindow: { status: "unknown", candidates: [] },
     },
     players: {
-      player: { label: "player", lifePoints: null, lifePointChanges: [] },
-      opponent: { label: "opponent", lifePoints: null, lifePointChanges: [] },
+      player: { label: null, lifePoints: null },
+      opponent: { label: null, lifePoints: null },
+      lifePointChanges: [],
     },
     field: {},
     cardInstances: {},
@@ -186,10 +187,9 @@ export function appendEventEvidence(previousState, reduction) {
     if (evidence[key] != null) state.duel[key] = evidence[key];
   }
   for (const loss of evidence.lifePointLosses ?? []) {
-    const side = loss.player === state.duel.turnPlayer ? "player" : "opponent";
     const eventKey = String(loss.line ?? "?") + "|" + String(loss.player ?? "?") + "|" + loss.amount;
-    if (!state.players[side].lifePointChanges.some(item => item.eventKey === eventKey)) {
-      state.players[side].lifePointChanges.push({ ...loss, eventKey, direction: "loss", provenance: "dueling_nexus_event_log" });
+    if (!state.players.lifePointChanges.some(item => item.eventKey === eventKey)) {
+      state.players.lifePointChanges.push({ ...loss, eventKey, direction: "loss", provenance: "dueling_nexus_event_log" });
     }
   }
   const appendUnique = (target, items, keyOf) => {
