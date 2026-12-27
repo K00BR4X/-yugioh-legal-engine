@@ -149,3 +149,38 @@ Each branch requires a fresh independent session from `createSessionAtPath(path)
 ## Prebuilt OCGCore WebAssembly research
 
 A prebuilt EDOPro core WASM distribution is available as `@n1xx1/ocgcore-wasm`. It exposes structured `OcgMessage` and `OcgResponse` objects, unlike the raw binary bridge contract currently used by this prototype. It therefore needs a separate typed bridge/normalizer; do not pass its messages through the binary protocol parser or its choices through the binary response encoder. The package still requires compatible card database and Lua scripts, and its EDOPro core is not proven compatible with Dueling Nexus. See [WASM integration research](../docs/ocgcore-wasm-integration.md). No WASM dependency or binary has been added to this repository yet.
+
+
+## Typed OCGCore WebAssembly bridge
+
+`ocgcore-wasm-bridge.mjs` adapts the structured `OcgMessage[]` / `OcgResponse` API exposed by `@n1xx1/ocgcore-wasm` to the existing session and replay interfaces. It normalizes typed selection prompts into the shared prompt contract and maps validated choices back to typed responses. It deliberately does not serialize typed messages back into binary buffers.
+
+Example wiring (after installing and initializing a pinned package version):
+
+```js
+import createCore, { OcgDuelMode } from "@n1xx1/ocgcore-wasm";
+import { createOcgcoreWasmBridgeFactory } from "./ocgcore-wasm-bridge.mjs";
+import { createOcgcoreReplayFactory } from "./ocgcore-replay-factory.mjs";
+
+const core = await createCore({ sync: true });
+const createBridge = createOcgcoreWasmBridgeFactory({
+  core,
+  createDuelOptions: () => ({
+    flags: OcgDuelMode.MODE_MR5,
+    seed: [1n, 2n, 3n, 4n],
+    team1: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 },
+    team2: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 },
+    cardReader: code => cardDatabase.get(code) ?? null,
+    scriptReader: name => scriptDatabase.get(name) ?? null,
+  }),
+});
+const createSessionAtPath = createOcgcoreReplayFactory({
+  createBridge,
+  configure: session => {
+    for (const card of exactInitialCards) session.addCard(card);
+    session.start();
+  },
+});
+```
+
+The same initialized core may host multiple independent duel handles; each replay branch gets a new handle and must receive identical deterministic options, initial cards, database, scripts and seed. The caller owns card/script loading and must fail on missing data. The typed bridge supports current selection prompts except `SORT_CHAIN` responses, which the published wrapper's response union does not expose; that case fails closed. The included tests use a fake core API and do not prove the external WASM binary, database or scripts are operational. Tests: `node --test prototype/ocgcore-wasm-bridge.test.mjs`.
