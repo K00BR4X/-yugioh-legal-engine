@@ -116,9 +116,13 @@ export function decodeOcgcoreSelectionMessage(message) {
       const max = r.u32();
       const n = countValue(r.u32(), "card candidate");
       const candidates = Array.from({ length: n }, () => {
-        const card = readCardRef(r);
-        if (message.opcode === OCG_MESSAGE.SELECT_TRIBUTE) card.releaseParam = r.u8();
-        return card;
+        if (message.opcode === OCG_MESSAGE.SELECT_TRIBUTE) {
+          return {
+            code: r.u32(), controller: r.u8(), location: r.u8(),
+            sequence: r.u32(), releaseParam: r.u8(),
+          };
+        }
+        return readCardRef(r);
       });
       prompt = {
         kind: message.opcode === OCG_MESSAGE.SELECT_CARD ? "card_selection" : "tribute_selection",
