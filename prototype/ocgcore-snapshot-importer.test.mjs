@@ -40,6 +40,7 @@ function completeFixture() {
     state,
     inventory: {
       complete: true,
+      provenance: "test:fully-reconstructed-pre-duel-inventory-v1",
       completeZones: {
         "0": ["DECK", "HAND", "MZONE", "SZONE", "EXTRA", "GRAVE", "REMOVED"],
         "1": ["DECK", "HAND", "MZONE", "SZONE", "EXTRA", "GRAVE", "REMOVED"],
