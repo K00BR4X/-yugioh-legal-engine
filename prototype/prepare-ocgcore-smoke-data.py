@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract a deterministic 40-card vanilla-monster fixture from a ProjectIgnis CDB."""
+"""Extract deterministic vanilla and effect-card fixtures from a ProjectIgnis CDB."""
 import json
 import sqlite3
 import sys
@@ -11,7 +11,7 @@ if len(sys.argv) != 3:
 database, output = map(Path, sys.argv[1:])
 with sqlite3.connect(database) as connection:
     connection.row_factory = sqlite3.Row
-    rows = connection.execute(
+    vanilla_rows = connection.execute(
         """
         SELECT id, ot, alias, setcode, type, atk, def, level, race, attribute
         FROM datas
@@ -20,16 +20,25 @@ with sqlite3.connect(database) as connection:
         LIMIT 40
         """
     ).fetchall()
+    effect_rows = connection.execute(
+        """
+        SELECT id, ot, alias, setcode, type, atk, def, level, race, attribute
+        FROM datas
+        WHERE id IN (5318639, 55144522)
+        ORDER BY id
+        """
+    ).fetchall()
 
-if len(rows) != 40:
-    raise SystemExit(f"Expected 40 legal-scope normal monsters, found {len(rows)}")
+if len(vanilla_rows) != 40:
+    raise SystemExit(f"Expected 40 legal-scope normal monsters, found {len(vanilla_rows)}")
+if {int(row["id"]) for row in effect_rows} != {5318639, 55144522}:
+    raise SystemExit("Pinned CDB is missing Mystical Space Typhoon or Pot of Greed")
 
-cards = []
-for row in rows:
+def convert(row, role):
     setcode = int(row["setcode"] or 0)
     setcodes = [(setcode >> (16 * index)) & 0xFFFF for index in range(4)]
     setcodes = [value for value in setcodes if value]
-    cards.append({
+    return {
         "code": int(row["id"]),
         "alias": int(row["alias"] or 0),
         "setcodes": setcodes,
@@ -41,9 +50,15 @@ for row in rows:
         "defense": int(row["def"] or 0),
         "lscale": (int(row["level"]) >> 24) & 0xFF,
         "rscale": (int(row["level"]) >> 16) & 0xFF,
-        "link_marker": 0,
-    })
+        "link_marker": int(row["def"] or 0) if int(row["type"]) & 0x4000000 else 0,
+        "fixtureRole": role,
+    }
+
+cards = [convert(row, "deck") for row in vanilla_rows]
+for row in effect_rows:
+    code = int(row["id"])
+    cards.append(convert(row, "mst" if code == 5318639 else "set_target"))
 
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_text(json.dumps(cards, separators=(",", ":")), encoding="utf-8")
-print(f"Prepared {len(cards)} normal-monster records from {database}")
+print(f"Prepared 40 vanilla monsters and 2 effect fixture cards from {database}")
