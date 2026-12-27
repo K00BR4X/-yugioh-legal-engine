@@ -174,7 +174,7 @@ export function buildOcgcoreSnapshotImportPlan(state, {
       continue;
     }
     if (item.code <= 0) {
-      blockers.push(blocker("invalid_card_identity", "Card code must be a positive known passcode.", { team, code: item.code }));
+      blockers.push(blocker("invalid_card_identity", "Card code must be a positive known passcode.", { team, cardCode: item.code }));
       continue;
     }
     if (item.identityKnown !== true ||
@@ -183,7 +183,7 @@ export function buildOcgcoreSnapshotImportPlan(state, {
         ["unknown", "inferred", "placeholder", "fabricated"].includes(item.identityProvenance.toLowerCase())) {
       blockers.push(blocker("card_identity_not_evidenced",
         "Every imported card identity needs explicit evidence; hidden or unknown cards cannot be assigned guessed passcodes.",
-        { team, code: item.code, identityProvenance: item.identityProvenance ?? null }));
+        { team, cardCode: item.code, identityProvenance: item.identityProvenance ?? null }));
       continue;
     }
     if (!Object.values(locations ?? {}).includes(item.location)) {
