@@ -1,4 +1,5 @@
 import { OCG_DUEL_STATUS, normalizeOcgcoreBatch } from "./ocgcore-protocol.mjs";
+import { encodeOcgcoreSelectionResponse } from "./ocgcore-response-encoder.mjs";
 
 /**
  * Lifecycle guard around a native/WASM bridge implementing the documented
@@ -63,6 +64,15 @@ export function createOcgcoreSessionAdapter(bridge) {
       const result = invoke("respond", () => bridge.respond(bytes));
       lifecycle = "running";
       return result;
+    },
+
+    respondToPrompt(request, choice) {
+      if (lifecycle !== "awaiting_response") throw new Error("A prompt response is accepted only while the core is awaiting one");
+      if (!lastBatch || !lastBatch.selectionRequests.includes(request)) {
+        throw new Error("Prompt does not belong to the current awaiting batch");
+      }
+      const response = encodeOcgcoreSelectionResponse(request, choice);
+      return this.respond(response);
     },
 
     queryField() {
