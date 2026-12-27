@@ -34,7 +34,7 @@ La compatibilidad con motores de reglas existentes deberá investigarse y valida
 - [Estado del duelo](docs/game-state.md)
 - [Especificación del razonamiento del duelo](docs/duel-reasoning-spec.md)
 - [Investigación de logs y replays de Dueling Nexus](docs/dueling-nexus-log-research.md)
-- [Caso de estudio 001: Game Log real](docs/case-study-001-dueling-nexus-game-log.md)
+- [Caso de estudio 001: Event Log real](docs/case-study-001-dueling-nexus-event-log.md)
 
 ## Estado del proyecto
 
