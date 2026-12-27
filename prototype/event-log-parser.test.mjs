@@ -57,3 +57,23 @@ test("recognizes named draws and deck shuffles", () => {
 test("rejects non-text input", () => {
   assert.throws(() => parseEventLog(null), TypeError);
 });
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+test("parses the complete supplied duel log without dropping lines", () => {
+  const fixture = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "case-study-001.event.log");
+  const raw = readFileSync(fixture, "utf8");
+  const events = parseEventLog(raw);
+  assert.equal(events.length, 159);
+  assert.equal(events.filter(event => event.type === "unknown").length, 0);
+  assert.deepEqual(events.filter(event => event.type === "turn").map(event => [event.turn, event.turnPlayer]), [
+    [1, "Shiloh"], [2, "K0BR4X"], [3, "Shiloh"], [4, "K0BR4X"], [5, "Shiloh"]
+  ]);
+  assert.equal(events.filter(event => event.type === "direct_attack").length, 3);
+  assert.deepEqual(events.filter(event => event.type === "life_point_loss").map(event => event.amount), [2500, 3000, 2500]);
+  assert.equal(events.find(event => event.type === "duel_ended")?.winner, "Shiloh");
+  assert.equal(events.filter(event => event.card === "[A card]").length, 5);
+  assert.equal(events.filter(event => event.type === "anonymous_draw").length, 2);
+});
