@@ -5,9 +5,11 @@ import {
   applyDomSnapshot,
   appendEventEvidence,
   appendCorrelationEvidence,
+  appendEffectRuntimeEvent,
 } from "./duel-state-accumulator.mjs";
 import { correlateDomWithEventLog } from "./dom-event-correlator.mjs";
 import { reduceEventLog } from "./event-state-reducer.mjs";
+import { registerEffectDefinition } from "./effect-runtime.mjs";
 
 test("accumulates exact DOM slots without inventing physical columns", () => {
   const snapshot = {
@@ -218,4 +220,19 @@ test("accumulates effect and chain observations without treating them as resolve
   assert.equal(twice.effectLedger.restrictions.length, 0);
   assert.equal(twice.effectLedger.usageCounts.length, 0);
   assert.equal(twice.effectLedger.activations[0].resolution, "unknown");
+});
+
+test("integrates resolved persistent restrictions into the canonical duel accumulator", () => {
+  let state = createDuelState();
+  state.effectRuntime = registerEffectDefinition(state.effectRuntime, {
+    effectId: "test-lock", cardCode: "900",
+    application: { kind: "restriction", payload: { specialSummonLocked: true }, duration: { event: "turn_end" } }
+  });
+  state = appendEffectRuntimeEvent(state, { type: "activation_attempt", effectId: "test-lock", activationId: "lock-1", sourceInstanceId: "instance-1", controller: 0 });
+  state = appendEffectRuntimeEvent(state, { type: "effect_resolved", activationId: "lock-1", applied: true });
+  assert.equal(state.effectRuntime.restrictions["lock-1"].payload.specialSummonLocked, true);
+  const next = appendEffectRuntimeEvent(state, { type: "phase_end" });
+  assert.equal(next.effectRuntime.restrictions["lock-1"].status, "active");
+  const ended = appendEffectRuntimeEvent(next, { type: "turn_end" });
+  assert.equal(ended.effectRuntime.restrictions["lock-1"], undefined);
 });
