@@ -8,6 +8,7 @@ function normalizeZone(value) {
   if (!value) return null;
   const text = String(value).trim().toLowerCase();
   if (text.includes("hand")) return "hand";
+  if (text.includes("extra monster zone")) return "extra monster zone";
   if (text.includes("monster zone")) return "monster zone";
   if (text.includes("spell") || text.includes("trap")) return "spell & trap zone";
   if (text.includes("banish")) return "banishment";
@@ -23,12 +24,15 @@ function cardCodeFor(name, resolver) {
   return value == null ? null : String(value);
 }
 
-function addTransition(map, code, direction, zone) {
+function addTransition(map, code, direction, zone, slot = null) {
   if (!code) return;
   const key = String(code);
   const entry = map.get(key) ?? { cardCode: key, from: [], to: [] };
   const normalized = normalizeZone(zone);
   if (normalized && !entry[direction].includes(normalized)) entry[direction].push(normalized);
+  if (slot && !entry.slots.some(item => item.id === slot.id && item.direction === direction)) {
+    entry.slots.push({ ...slot, direction });
+  }
   map.set(key, entry);
 }
 
@@ -39,10 +43,10 @@ function collectDomTransitions(domEvent) {
       const before = change.before;
       const after = change.after;
       if (before?.cardCode && before.cardCode !== after?.cardCode) {
-        addTransition(byCode, before.cardCode, "from", before.zone);
+        addTransition(byCode, before.cardCode, "from", before.zone, { id: change.zone, boardSide: before.boardSide ?? null, slotIndex: before.slotIndex ?? null });
       }
       if (after?.cardCode && after.cardCode !== before?.cardCode) {
-        addTransition(byCode, after.cardCode, "to", after.zone);
+        addTransition(byCode, after.cardCode, "to", after.zone, { id: change.zone, boardSide: after.boardSide ?? null, slotIndex: after.slotIndex ?? null });
       }
       continue;
     }
