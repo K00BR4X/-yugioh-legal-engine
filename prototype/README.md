@@ -218,3 +218,6 @@ The canonical duel state now carries `duel.stage` (default `unknown`); only an e
 
 
 Every inventory card now also requires `identityKnown: true` and explicit `identityProvenance`. The importer rejects unknown, inferred, placeholder or fabricated passcodes, including for hidden zones; a card database lookup alone does not prove that a card is actually present in a player's hidden deck/hand.
+
+
+Import planning also requires at least one normalized DOM field snapshot and both players' hand observations. It cannot treat an empty/uninitialized accumulator as a board state.
