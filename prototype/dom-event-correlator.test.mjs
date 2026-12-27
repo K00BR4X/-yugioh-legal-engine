@@ -114,7 +114,14 @@ test("integrates Event Log reducer output with DOM hand-to-field transitions", (
 
 test("keeps Extra Monster Zone distinct from Extra Deck and records physical slot evidence", () => {
   const dom = {
-    changes: [{
+    changes: [
+    {
+      type: "hand",
+      side: "player",
+      before: { cards: [{ cardCode: "31061682" }] },
+      after: { cards: [] },
+    },
+    {
       type: "field",
       zone: "game-field-extra-monster1",
       before: { zone: "Extra Monster Zone", boardSide: "shared", slotIndex: 1, cardCode: null },
