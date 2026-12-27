@@ -107,3 +107,13 @@ The canonical accumulator now includes an `effectRuntime` state, and `appendEffe
 ## OCGCore binary protocol boundary
 
 `ocgcore-protocol.mjs` parses the outer length-prefixed binary message buffer returned by `OCG_DuelGetMessage`, names known opcodes, and preserves opaque payload bytes. Selection opcodes are exposed as pending prompts, but their candidates remain null until a matching version-specific payload decoder is implemented. The module never fabricates legal actions. Tests: `node --test prototype/ocgcore-protocol.test.mjs`. See [OCGCore adapter research](../docs/ocgcore-adapter-research.md).
+
+
+## OCGCore binary protocol and session adapter
+
+- `ocgcore-protocol.mjs` validates the length-prefixed binary message envelope, maps known opcodes, and preserves unknown/opaque payloads.
+- `ocgcore-session-adapter.mjs` enforces the bridge lifecycle and only accepts binary responses after the engine reports AWAITING.
+- Selection prompts are recognized but their candidate payloads are not decoded yet. `legalActions` remains null; this prototype does not certify legality.
+- These modules use an injected mockable bridge interface. No native or WASM ocgcore binary is included or compiled here.
+
+Tests: `node --test prototype/ocgcore-*.test.mjs`. Research and compatibility boundary: [OCGCore adapter research](../docs/ocgcore-adapter-research.md).
