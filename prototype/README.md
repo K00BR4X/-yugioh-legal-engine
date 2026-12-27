@@ -41,3 +41,22 @@ window.ygoObserver = observeDuelingNexus({
 ```
 
 The module must be served from a location accessible to the browser; GitHub's raw file URL can be used for a temporary experiment. Stop observation with `window.ygoObserver.disconnect()`. Tests: `node --test prototype/live-dom-observer.test.mjs`.
+
+
+## DOM / Event Log correlation prototype
+
+`dom-event-correlator.mjs` compares DOM slot transitions with the reducer's `state.zoneMovements`. Supply a trusted card-name-to-passcode mapping (or resolver function); it will correlate only when identity and observed source/destination zones match uniquely.
+
+Example:
+
+```js
+import { reduceEventLog } from "./event-state-reducer.mjs";
+import { correlateDomWithEventLog } from "./dom-event-correlator.mjs";
+
+const { state } = reduceEventLog(eventLogText);
+const result = correlateDomWithEventLog(domTransition, state.zoneMovements, {
+  "Kozmo Farmgirl": "31061682"
+});
+```
+
+A correlation is an identity-and-zone-transition match, **not proof of effect causality, chain resolution, or exact timing**. Multiple candidate movements remain unresolved. Tests: `node --test prototype/dom-event-correlator.test.mjs`.
