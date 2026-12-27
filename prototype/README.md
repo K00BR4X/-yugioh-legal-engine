@@ -197,3 +197,6 @@ The same CI job now includes a second, effect-level smoke: Mystical Space Typhoo
 
 
 A third real-core smoke now exercises the actual replay/branching stack: it starts a fresh duel for each branch, replays the exact prior prompt choices, verifies deterministic prompt signatures, and explores one layer of choices from the real idle-command prompt. This validates the sequence explorer against the WASM engine rather than only a fake bridge. The result remains explicitly uncertified for legality and Nexus parity.
+
+
+A fourth real-core smoke confirms that a known board snapshot can be preloaded before `startDuel` (deck, hand, monster zone, Spell/Trap zone, Graveyard, banished cards and starting LP). This is only a pre-start initialization path. OCGCore v11 does not expose setters for the live turn/phase/chain/effect-use history, so it cannot be attached to an arbitrary ongoing Dueling Nexus duel. See [the exact import boundary](../docs/ocgcore-wasm-integration.md).
