@@ -110,3 +110,26 @@ test("integrates Event Log reducer output with DOM hand-to-field transitions", (
   assert.equal(result.correlated.length, 1);
   assert.equal(result.correlated[0].causalCertainty, "not_established");
 });
+
+
+test("keeps Extra Monster Zone distinct from Extra Deck and records physical slot evidence", () => {
+  const dom = {
+    changes: [{
+      type: "field",
+      zone: "game-field-extra-monster1",
+      before: { zone: "Extra Monster Zone", boardSide: "shared", slotIndex: 1, cardCode: null },
+      after: { zone: "Extra Monster Zone", boardSide: "shared", slotIndex: 1, cardCode: "31061682" },
+    }],
+  };
+  const result = correlateDomWithEventLog(dom, [
+    { card: "Kozmo Farmgirl", from: "Hand", to: "Extra Monster Zone", line: 22 },
+  ], { "Kozmo Farmgirl": "31061682" });
+  assert.equal(result.correlated.length, 1);
+  assert.equal(result.correlated[0].dom.to[0], "extra monster zone");
+  assert.deepEqual(result.correlated[0].dom.slots[0], {
+    id: "game-field-extra-monster1",
+    boardSide: "shared",
+    slotIndex: 1,
+    direction: "to",
+  });
+});
