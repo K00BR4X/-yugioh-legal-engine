@@ -118,7 +118,8 @@ function expireApplications(state, event) {
   for (const bucket of ["persistentEffects", "restrictions"]) {
     for (const [id, application] of Object.entries(state[bucket])) {
       const expiry = application.duration?.event;
-      const matchesEvent = expiry === event.type;
+      const sourceScopedExpiry = expiry === "source_leaves_field" || expiry === "source_flips_face_down";
+      const matchesEvent = expiry === event.type && !sourceScopedExpiry;
       const matchesSource = expiry === "source_leaves_field" &&
         event.type === "source_leaves_field" &&
         event.sourceInstanceId != null &&
