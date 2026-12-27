@@ -32,7 +32,8 @@ function extractMovement(raw) {
     banished: "Banishment",
     Summoned: "Monster Zone",
   };
-  const destination = explicitTo ?? inferredDestinations[verb] ?? null;
+  const normalizedExplicitTo = explicitTo?.replace(/^the\\s+/i, "") ?? undefined;
+  const destination = normalizedExplicitTo ?? inferredDestinations[verb] ?? null;
   const location = (zone, explicit) => zone == null ? null : ({
     zone,
     slotIndex: null,
@@ -50,8 +51,8 @@ function extractMovement(raw) {
     from,
     to: destination,
     fromLocation: location(from, true),
-    toLocation: location(destination, explicitTo !== undefined),
-    destinationExplicit: explicitTo !== undefined,
+    toLocation: location(destination, normalizedExplicitTo !== undefined),
+    destinationExplicit: normalizedExplicitTo !== undefined,
     certainty: "observed_text",
   };
 }
