@@ -159,7 +159,13 @@ test("does not correlate when only one endpoint of the movement is observed", ()
 });
 
 test("exposes passcode identity separately from observed physical slot evidence", () => {
-  const result = correlateDomWithEventLog(domEvent, [
+  const withSlots = {
+    changes: [
+      { type: "field", zone: "game-field-player-monster1", before: { zone: "Monster Zone", boardSide: "player", slotIndex: 1, cardCode: "31061682" }, after: { zone: "Monster Zone", boardSide: "player", slotIndex: 1, cardCode: null } },
+      { type: "field", zone: "game-field-player-banished", before: { zone: "Banishment", boardSide: "player", cardCode: null }, after: { zone: "Banishment", boardSide: "player", cardCode: "31061682" } },
+    ],
+  };
+  const result = correlateDomWithEventLog(withSlots, [
     { card: "Kozmo Farmgirl", from: "Monster Zone", to: "Banishment", line: 12 },
   ], { "Kozmo Farmgirl": "31061682" });
   assert.equal(result.correlated[0].identityKey, "31061682");
