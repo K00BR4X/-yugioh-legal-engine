@@ -3,7 +3,7 @@ import createCore, {
   OcgLocation,
   OcgPosition,
   OcgMessageType,
-} from "jsr:@n1xx1/ocgcore-wasm@0.1.6";
+} from "npm:ocgcore-wasm@0.1.7";
 import { createOcgcoreWasmBridgeFactory } from "./ocgcore-wasm-bridge.mjs";
 import { createOcgcoreSessionAdapter } from "./ocgcore-session-adapter.mjs";
 
@@ -137,7 +137,7 @@ try {
     ok: true,
     outcome,
     coreVersion: `${coreMajor}.${coreMinor}`,
-    wasmPackage: "@n1xx1/ocgcore-wasm@0.1.6",
+    wasmPackage: "ocgcore-wasm@0.1.7",
     cardsLoaded: cards.length,
     firstPromptKind,
     responseSent,
