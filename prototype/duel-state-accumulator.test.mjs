@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createDuelState,
+  applyDomSnapshot,
+  appendEventEvidence,
+} from "./duel-state-accumulator.mjs";
+import { reduceEventLog } from "./event-state-reducer.mjs";
+
+test("accumulates exact DOM slots without inventing physical columns", () => {
+  const snapshot = {
+    field: [
+      { id: "game-field-player-monster3", boardSide: "player", zone: "Monster Zone", slotIndex: 3, occupied: true, cardCode: "31061682", identityKnown: true, visualBack: false, stats: ["1500/1000"] },
+      { id: "game-field-opponent-spell2", boardSide: "opponent", zone: "Spell & Trap Zone", slotIndex: 2, occupied: true, cardCode: null, identityKnown: false, visualBack: true, stats: [] },
+      { id: "game-field-extra-monster1", boardSide: "shared", zone: "Extra Monster Zone", slotIndex: 1, occupied: false, cardCode: null, identityKnown: false, visualBack: false, stats: [] },
+    ],
+    hands: [
+      { side: "player", count: 2, cards: [{ cardCode: "123", identityKnown: true }, { cardCode: null, identityKnown: false }] },
+      { side: "opponent", count: 3, cards: [{ cardCode: null, identityKnown: false }, { cardCode: null, identityKnown: false }, { cardCode: null, identityKnown: false }] },
+    ],
+  };
+  const state = applyDomSnapshot(createDuelState(), snapshot, "2026-12-27T20:00:00.000Z");
+  assert.equal(state.snapshotCount, 1);
+  assert.equal(state.field["game-field-player-monster3"].slotIndex, 3);
+  assert.equal(state.field["game-field-player-monster3"].card.cardCode, "31061682");
+  assert.equal(state.field["game-field-player-monster3"].column, null);
+  assert.equal(state.field["game-field-opponent-spell2"].occupied, true);
+  assert.equal(state.field["game-field-opponent-spell2"].card.cardCode, null);
+  assert.equal(state.hands.player.knownCardCodes[0], "123");
+  assert.equal(state.hands.player.unknownCount, 1);
+  assert.deepEqual(state.hands.opponent.knownCardCodes, []);
+  assert.equal(state.hands.opponent.unknownCount, 3);
+});
+
+test("new DOM snapshots replace current board while preserving event evidence", () => {
+  const first = {
+    field: [{ id: "game-field-player-monster1", boardSide: "player", zone: "Monster Zone", slotIndex: 1, occupied: true, cardCode: "111", identityKnown: true }],
+    hands: [{ side: "player", count: 0, cards: [] }, { side: "opponent", count: 0, cards: [] }],
+  };
+  const second = {
+    field: [{ id: "game-field-player-monster1", boardSide: "player", zone: "Monster Zone", slotIndex: 1, occupied: false }],
+    hands: [{ side: "player", count: 1, cards: [{ cardCode: "222", identityKnown: true }] }, { side: "opponent", count: 0, cards: [] }],
+  };
+  const a = applyDomSnapshot(createDuelState(), first);
+  const b = applyDomSnapshot(a, second);
+  assert.equal(a.field["game-field-player-monster1"].occupied, true);
+  assert.equal(b.field["game-field-player-monster1"].occupied, false);
+  assert.equal(b.hands.player.knownCardCodes[0], "222");
+  assert.equal(b.snapshotCount, 2);
+});
+
+test("Event Log evidence is retained separately and does not mutate board inventory", () => {
+  const base = applyDomSnapshot(createDuelState(), {
+    field: [],
+    hands: [{ side: "player", count: 0, cards: [] }, { side: "opponent", count: 0, cards: [] }],
+  });
+  const reduction = reduceEventLog("[K0BR4X]: Kozmo Farmgirl was Summoned from the Hand");
+  const next = appendEventEvidence(base, reduction);
+  assert.equal(next.eventEvidence.zoneMovements.length, 1);
+  assert.equal(next.eventEvidence.zoneMovements[0].card, "Kozmo Farmgirl");
+  assert.deepEqual(next.field, {});
+  assert.equal(base.eventEvidence.zoneMovements.length, 0);
+});
+
+test("rejects malformed snapshots and missing event reductions", () => {
+  assert.throws(() => applyDomSnapshot(createDuelState(), {}), TypeError);
+  assert.throws(() => appendEventEvidence(createDuelState(), {}), TypeError);
+});
