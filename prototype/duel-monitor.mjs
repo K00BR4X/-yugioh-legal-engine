@@ -17,9 +17,12 @@ export function createDuelMonitor({
   cardCodeResolver = null,
   onUpdate = () => {},
   now = () => new Date().toISOString(),
+  maxDomEvents = 500,
 } = {}) {
   let state = createDuelState();
   let lastDomEvent = null;
+  let lastSnapshot = null;
+  const domEventHistory = [];
   let latestReduction = null;
   let latestReadiness = buildDuelStateReadinessReport(state);
   let stopped = false;
@@ -37,21 +40,31 @@ export function createDuelMonitor({
     return update;
   };
 
-  const acceptDomEvent = event => {
-    if (stopped) return null;
-    lastDomEvent = event;
-    state = applyDomSnapshot(state, event.after, event.observedAt ?? now());
-    let correlation = null;
-    if (latestReduction && cardCodeResolver) {
-      correlation = correlateDomWithEventLog(
+  const correlatePendingEvents = () => {
+    if (!latestReduction || !cardCodeResolver) return [];
+    const results = [];
+    for (const event of domEventHistory) {
+      const result = correlateDomWithEventLog(
         event,
         latestReduction.state.zoneMovements,
         cardCodeResolver,
       );
-      state = appendCorrelationEvidence(state, correlation);
+      state = appendCorrelationEvidence(state, result);
+      results.push(result);
     }
+    return results;
+  };
+
+  const acceptDomEvent = event => {
+    if (stopped) return null;
+    lastDomEvent = event;
+    lastSnapshot = event.after;
+    domEventHistory.push(event);
+    if (domEventHistory.length > maxDomEvents) domEventHistory.splice(0, domEventHistory.length - maxDomEvents);
+    state = applyDomSnapshot(state, event.after, event.observedAt ?? now());
+    const correlations = correlatePendingEvents();
     latestReadiness = buildDuelStateReadinessReport(state);
-    return publish("dom", { domEvent: event, correlation });
+    return publish("dom", { domEvent: event, correlations });
   };
 
   // Observer's initial snapshot is applied immediately; subsequent snapshots
@@ -65,29 +78,26 @@ export function createDuelMonitor({
       typeof observer.disconnect !== "function") {
     throw new TypeError("observerFactory must return snapshot() and disconnect()");
   }
-  state = applyDomSnapshot(state, observer.snapshot(), now());
+  lastSnapshot = observer.snapshot();
+  state = applyDomSnapshot(state, lastSnapshot, now());
   latestReadiness = buildDuelStateReadinessReport(state);
 
   function ingestEventLog(text) {
     if (stopped) throw new Error("Duel monitor is stopped");
     latestReduction = reduceEventLog(text);
     state = appendEventEvidence(state, latestReduction);
-    let correlation = null;
-    if (lastDomEvent && cardCodeResolver) {
-      correlation = correlateDomWithEventLog(
-        lastDomEvent,
-        latestReduction.state.zoneMovements,
-        cardCodeResolver,
-      );
-      state = appendCorrelationEvidence(state, correlation);
-    }
+    const correlations = correlatePendingEvents();
     latestReadiness = buildDuelStateReadinessReport(state);
-    return publish("event_log", { correlation });
+    return publish("event_log", { correlations });
   }
 
   function refresh() {
     if (stopped) throw new Error("Duel monitor is stopped");
-    state = applyDomSnapshot(state, observer.snapshot(), now());
+    const snapshot = observer.snapshot();
+    if (JSON.stringify(snapshot) !== JSON.stringify(lastSnapshot)) {
+      state = applyDomSnapshot(state, snapshot, now());
+      lastSnapshot = snapshot;
+    }
     latestReadiness = buildDuelStateReadinessReport(state);
     return publish("refresh");
   }
