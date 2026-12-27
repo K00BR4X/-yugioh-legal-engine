@@ -32,7 +32,7 @@ function extractMovement(raw) {
     banished: "Banishment",
     Summoned: "Monster Zone",
   };
-  const normalizedExplicitTo = explicitTo?.replace(/^the\\s+/i, "") ?? undefined;
+  const normalizedExplicitTo = explicitTo?.replace(/^the\s+/i, "") ?? undefined;
   const destination = normalizedExplicitTo ?? inferredDestinations[verb] ?? null;
   const location = (zone, explicit) => zone == null ? null : ({
     zone,
