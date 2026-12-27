@@ -306,7 +306,16 @@ export function initializeOcgcoreFromSnapshot(session, plan, { configuredStartin
       configuredStartingLifePoints[1] !== plan.startingLifePoints[1]) {
     throw new Error("OCGCore duel options starting LP do not match the validated snapshot plan");
   }
-  for (const card of plan.cards) session.addCard(card);
-  session.start();
-  return { status: "initialized", cardsAdded: plan.cards.length, importMode: plan.importMode };
+  try {
+    for (const card of plan.cards) session.addCard(card);
+    session.start();
+    return { status: "initialized", cardsAdded: plan.cards.length, importMode: plan.importMode };
+  } catch (error) {
+    // A failed add/start leaves an unusable partially populated handle. Destroy
+    // it rather than allowing callers to continue with a truncated snapshot.
+    if (typeof session.destroy === "function") {
+      try { session.destroy(); } catch { /* preserve the original failure */ }
+    }
+    throw error;
+  }
 }
