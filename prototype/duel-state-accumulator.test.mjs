@@ -148,3 +148,22 @@ test("opponent hand backs remain counts and do not receive physical instance IDs
   assert.deepEqual(Object.keys(state.cardInstances), []);
   assert.equal(state.hands.opponent.unknownCount, 2);
 });
+
+test("records unique observed slot-to-slot transitions on the persistent instance", () => {
+  const a = applyDomSnapshot(createDuelState(), { field: [slot("game-field-player-monster1", "123")], hands: emptyHands() });
+  const id = a.field["game-field-player-monster1"].card.instanceId;
+  const b = applyDomSnapshot(a, { field: [
+    { id: "game-field-player-monster1", boardSide: "player", zone: "Monster Zone", slotIndex: 1, occupied: false },
+    slot("game-field-player-monster2", "123")
+  ], hands: emptyHands() });
+  assert.deepEqual(b.cardInstances[id].transitions[0], { snapshot: 2, from: "game-field-player-monster1", to: "game-field-player-monster2", certainty: "unique_visible_passcode_transition" });
+});
+
+test("records departure from the observed field without guessing destination", () => {
+  const a = applyDomSnapshot(createDuelState(), { field: [slot("game-field-player-monster1", "123")], hands: emptyHands() });
+  const id = a.field["game-field-player-monster1"].card.instanceId;
+  const b = applyDomSnapshot(a, { field: [{ id: "game-field-player-monster1", boardSide: "player", zone: "Monster Zone", slotIndex: 1, occupied: false }], hands: emptyHands() });
+  assert.equal(b.cardInstances[id].currentLocation, null);
+  assert.equal(b.cardInstances[id].transitions[0].to, null);
+  assert.equal(b.cardInstances[id].transitions[0].certainty, "observed_field_departure_destination_unknown");
+});
