@@ -17,11 +17,15 @@ Relevant source:
 - `SELECT_CARD`, `SELECT_TRIBUTE`
 - `SELECT_IDLECMD`
 - `SELECT_BATTLECMD`
+- `SELECT_PLACE`, `SELECT_DISFIELD` (decoded zone masks and available slots)
+- `SELECT_COUNTER`, `SELECT_SUM`
+- `SELECT_UNSELECT_CARD`
+- `SORT_CARD`, `SORT_CHAIN`
 
 The decoders preserve player, card code, location tuple, candidate order, count bounds, chain forced/pass semantics, client mode, attack direct-eligibility and phase choices where the source protocol exposes them. The decoder validates complete payload consumption and rejects truncated or trailing bytes.
 
 ## Explicitly not implemented yet
 
-`SELECT_PLACE`, `SELECT_DISFIELD`, `SELECT_COUNTER`, `SELECT_SUM`, `SELECT_UNSELECT_CARD`, `SORT_CHAIN`, `SORT_CARD`, and other prompts remain opaque. They have distinct layouts and response semantics. Do not treat a decoded prompt as a standalone strategic action or assume a selected card's code uniquely identifies a physical copy. Candidate references are positional and must be bound to the exact engine snapshot/request.
+Other prompts not yet implemented remain opaque. Decoded placement slots are derived from the pinned v11.0 zone mask; consumers must still respect the requested number of placements and the engine's own response validation. Do not treat a decoded prompt as a standalone strategic action or assume a selected card's code uniquely identifies a physical copy. Candidate references are positional and must be bound to the exact engine snapshot/request.
 
 This is a decoder for the pinned EDOPro core protocol, not Dueling Nexus protocol compatibility. No core is compiled or linked by this module.
