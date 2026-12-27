@@ -44,7 +44,7 @@ function extractChainNumber(line) {
 }
 
 function extractCard(line) {
-  const tagged = line.match(/^\[[^\]]+\]: (.+?) was /);
+  const drawn = line.match(/^\[[^\]]+\]: (.+?) has been drawn from the Deck$/);\n  if (drawn) return drawn[1];\n  const tagged = line.match(/^\[[^\]]+\]: (.+?) was /);
   if (tagged) return tagged[1];
   const chain = line.match(/^Chain \d+: (.+)$/);
   if (chain) return chain[1];
