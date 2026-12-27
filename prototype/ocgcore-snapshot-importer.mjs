@@ -34,9 +34,11 @@ export function buildOcgcoreSnapshotImportPlan(state, {
     blockers.push(blocker("complete_inventory_missing",
       "A complete card inventory for both players is required; DOM snapshots do not contain deck and pile contents."));
   }
-  if (!locations || !positions) {
+  if (!locations || !positions ||
+      !["DECK", "HAND", "MZONE", "SZONE", "EXTRA", "GRAVE", "REMOVED"].every(key => finiteInteger(locations?.[key])) ||
+      !["FACEUP_ATTACK", "FACEDOWN_ATTACK", "FACEUP_DEFENSE", "FACEDOWN_DEFENSE"].every(key => finiteInteger(positions?.[key]))) {
     blockers.push(blocker("ocg_constants_missing",
-      "The pinned OCGCore location and position constants must be supplied."));
+      "The pinned OCGCore location and position constants must be supplied in full."));
   }
   if (!finiteInteger(duelist) || duelist < 0) {
     blockers.push(blocker("invalid_duelist", "duelist must be a non-negative integer."));
@@ -88,6 +90,10 @@ export function buildOcgcoreSnapshotImportPlan(state, {
   if (inventory?.complete !== true) {
     blockers.push(blocker("inventory_not_certified_complete",
       "Inventory completeness must be explicitly true for both teams."));
+  }
+  if (typeof inventory?.provenance !== "string" || inventory.provenance.trim() === "") {
+    blockers.push(blocker("inventory_provenance_missing",
+      "The complete inventory must identify its authoritative source/revision."));
   }
   if (!Array.isArray(inventory?.cards)) {
     blockers.push(blocker("inventory_cards_missing",
@@ -144,6 +150,18 @@ export function buildOcgcoreSnapshotImportPlan(state, {
     }
     if (item.code <= 0) {
       blockers.push(blocker("invalid_card_identity", "Card code must be a positive known passcode.", { team, code: item.code }));
+      continue;
+    }
+    if (!Object.values(locations ?? {}).includes(item.location)) {
+      blockers.push(blocker("unknown_card_location", "Card location is not one of the pinned OCGCore location constants.", { team, location: item.location }));
+      continue;
+    }
+    if (!Object.values(positions ?? {}).includes(item.position)) {
+      blockers.push(blocker("unknown_card_position", "Card position is not one of the pinned OCGCore position constants.", { team, position: item.position }));
+      continue;
+    }
+    if (item.sequence < 0 || (item.controller !== undefined && item.controller !== 0 && item.controller !== 1)) {
+      blockers.push(blocker("invalid_card_slot", "Card sequence/controller is outside the supported two-team model.", { team, sequence: item.sequence, controller: item.controller }));
       continue;
     }
     const key = `${team}:${item.location}:${item.sequence}`;
@@ -211,27 +229,28 @@ export function buildOcgcoreSnapshotImportPlan(state, {
     }
   }
 
-  const seenCodes = new Set(cards.map(card => card.code));
-  for (const code of state.hands?.player?.knownCardCodes ?? []) {
-    if (!seenCodes.has(Number(code))) {
-      blockers.push(blocker("hand_identity_not_reconciled",
-        "A known hand passcode is not reconciled to an exact hand slot in the complete inventory.",
-        { side: "player", code }));
-    }
-  }
-  for (const code of state.hands?.opponent?.knownCardCodes ?? []) {
-    if (!seenCodes.has(Number(code))) {
-      blockers.push(blocker("hand_identity_not_reconciled",
-        "A known hand passcode is not reconciled to an exact hand slot in the complete inventory.",
-        { side: "opponent", code }));
-    }
-  }
   for (const side of SIDES) {
     const hand = state.hands?.[side];
-    if (hand && hand.unknownCount > 0) {
+    if (!hand) continue;
+    const team = teamByBoardSide[side];
+    const observedCodes = (hand.knownCardCodes ?? []).map(Number).sort((a, b) => a - b);
+    const importedCodes = (inventory?.cards ?? [])
+      .filter(card => card.team === team && card.location === locations?.HAND)
+      .map(card => card.code).sort((a, b) => a - b);
+    if (hand.unknownCount > 0) {
       blockers.push(blocker("unknown_hand_cards",
         "Unknown hand identities are preserved as unknown and cannot be inserted as fabricated cards.",
         { side, count: hand.unknownCount }));
+    }
+    if (Number.isInteger(hand.count) && hand.count !== importedCodes.length) {
+      blockers.push(blocker("hand_count_mismatch",
+        "The complete inventory hand count does not match the observed hand count.",
+        { side, observed: hand.count, imported: importedCodes.length }));
+    }
+    if (JSON.stringify(observedCodes) !== JSON.stringify(importedCodes)) {
+      blockers.push(blocker("hand_identity_not_reconciled",
+        "The exact known hand passcodes do not match the imported hand inventory.",
+        { side, observedCodes, importedCodes }));
     }
   }
 
@@ -248,6 +267,7 @@ export function buildOcgcoreSnapshotImportPlan(state, {
     startingLifePoints: { 0: lp?.[0] ?? null, 1: lp?.[1] ?? null },
     completeness: {
       inventory: inventory?.complete === true,
+      inventoryProvenance: inventory?.provenance ?? null,
       zones: REQUIRED_ZONES,
       publicFieldCrossCheck: true,
       hiddenIdentitiesInvented: false,
