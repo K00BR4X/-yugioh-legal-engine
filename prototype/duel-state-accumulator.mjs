@@ -42,6 +42,17 @@ export function createDuelState() {
       player: { count: 0, knownCardCodes: [], unknownCount: 0 },
       opponent: { count: 0, knownCardCodes: [], unknownCount: 0 },
     },
+    effectLedger: {
+      activations: [],
+      chainObservations: [],
+      negations: [],
+      targets: [],
+      cardStateChanges: [],
+      persistentEffects: [],
+      restrictions: [],
+      usageCounts: [],
+      completeness: "observed_events_only",
+    },
     eventEvidence: {
       zoneMovements: [],
       knownCardMentions: [],
@@ -204,6 +215,16 @@ export function appendEventEvidence(previousState, reduction) {
   appendUnique(state.eventEvidence.knownCardMentions, evidence.knownCards, eventKey);
   appendUnique(state.eventEvidence.anonymousObservations, evidence.anonymousObservations, eventKey);
   appendUnique(state.eventEvidence.ambiguities, evidence.ambiguities, eventKey);
+
+  const effectKey = item => String(item.line ?? "?") + "|" + String(item.raw ?? "");
+  const effects = evidence.effectObservations ?? {};
+  appendUnique(state.effectLedger.activations, effects.activations, effectKey);
+  appendUnique(state.effectLedger.chainObservations, effects.chainObservations, effectKey);
+  appendUnique(state.effectLedger.negations, effects.negations, effectKey);
+  appendUnique(state.effectLedger.targets, effects.targets, effectKey);
+  appendUnique(state.effectLedger.cardStateChanges, effects.cardStateChanges, effectKey);
+  // No persistent effect, restriction or once-per-turn usage is asserted
+  // unless a future rules-backed interpreter can establish its scope.
   return state;
 }
 
