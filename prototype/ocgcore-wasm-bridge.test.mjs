@@ -5,7 +5,7 @@ import { createOcgcoreSessionAdapter } from "./ocgcore-session-adapter.mjs";
 import { OCG_DUEL_STATUS, OCG_MESSAGE } from "./ocgcore-protocol.mjs";
 
 function fakeCore(messages = []) {
-  const state = { created: 0, destroyed: [], cards: [], responses: [], started: 0, processCalls: 0 };
+  const state = { created: 0, destroyed: [], cards: [], responses: [], started: 0, processCalls: new Map() };
   return {
     state,
     createDuel(options) {
@@ -15,9 +15,10 @@ function fakeCore(messages = []) {
     },
     duelNewCard(handle, card) { state.cards.push({ handle: handle.id, card }); },
     startDuel() { state.started++; },
-    duelProcess() {
-      state.processCalls++;
-      return state.processCalls === 1 ? OCG_DUEL_STATUS.AWAITING : OCG_DUEL_STATUS.END;
+    duelProcess(handle) {
+      const calls = (state.processCalls.get(handle.id) ?? 0) + 1;
+      state.processCalls.set(handle.id, calls);
+      return calls === 1 ? OCG_DUEL_STATUS.AWAITING : OCG_DUEL_STATUS.END;
     },
     duelGetMessage() { return messages; },
     duelSetResponse(handle, response) { state.responses.push({ handle: handle.id, response }); },
