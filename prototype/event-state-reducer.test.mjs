@@ -35,6 +35,11 @@ test("records only explicit zone destinations and marks inferred destinations", 
   assert.equal(state.zoneMovements[0].destinationExplicit, true);
   assert.equal(state.zoneMovements[1].to, "Monster Zone");
   assert.equal(state.zoneMovements[1].destinationExplicit, false);
+  assert.equal(state.zoneMovements[1].toLocation.zone, "Monster Zone");
+  assert.equal(state.zoneMovements[1].toLocation.slotIndex, null);
+  assert.equal(state.zoneMovements[1].toLocation.column, null);
+  assert.equal(state.zoneMovements[1].toLocation.slotKnown, false);
+  assert.equal(state.zoneMovements[1].toLocation.columnKnown, false);
 });
 
 test("does not merge repeated visible chain numbers into a global chain identity", () => {
