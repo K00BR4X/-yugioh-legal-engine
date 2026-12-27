@@ -1,6 +1,6 @@
 # Event Log parser prototype
 
-This directory contains the first executable parsing slice for the real Dueling Nexus **Event Log** sample documented in [Case study 001](../docs/case-study-001-dueling-nexus-event-log.md).
+This directory contains the first executable parsing slice and a full regression fixture for the real Dueling Nexus **Event Log** sample documented in [Case study 001](../docs/case-study-001-dueling-nexus-event-log.md). The first run's measurements are in the [parser results report](../docs/case-study-001-parser-results.md).
 
 ## Run tests
 
