@@ -56,7 +56,14 @@ export function buildOcgcoreSnapshotImportPlan(state, {
   if (stage !== "pre_duel") {
     blockers.push(blocker("not_a_pre_duel_snapshot",
       "OCGCore can only receive cards before startDuel; the accumulator does not prove this is a pre-duel state.",
-      { observedTurn: state.duel?.turn ?? null, observedPhase: state.duel?.phase ?? null }));
+      { observedStage: stage, observedTurn: state.duel?.turn ?? null, observedPhase: state.duel?.phase ?? null }));
+  }
+  if (state.duel?.turn != null || state.duel?.turnPlayer != null ||
+      state.duel?.phase != null || state.duel?.winner != null) {
+    blockers.push(blocker("duel_timeline_already_started",
+      "Turn/player/phase/winner history cannot be reset or imported by the pre-start card API.",
+      { turn: state.duel?.turn ?? null, turnPlayer: state.duel?.turnPlayer ?? null,
+        phase: state.duel?.phase ?? null, winner: state.duel?.winner ?? null }));
   }
   if (state.duel?.chain?.status !== "none") {
     blockers.push(blocker("chain_state_not_empty",
@@ -66,20 +73,33 @@ export function buildOcgcoreSnapshotImportPlan(state, {
     blockers.push(blocker("decision_window_not_empty",
       "The snapshot must explicitly establish that no decision window is pending."));
   }
-  if ((state.effectRuntime?.restrictions?.length ?? 0) > 0 ||
-      (state.effectRuntime?.persistentEffects?.length ?? 0) > 0) {
+  const runtime = state.effectRuntime ?? {};
+  const hasEntries = value => value && typeof value === "object" && Object.keys(value).length > 0;
+  if (hasEntries(runtime.restrictions) || hasEntries(runtime.persistentEffects)) {
     blockers.push(blocker("resolved_effect_history_present",
       "Resolved persistent effects and restrictions cannot be restored through the pre-start card API."));
   }
-  if ((state.effectRuntime?.usageCounts?.length ?? 0) > 0) {
+  if (hasEntries(runtime.usageCounters)) {
     blockers.push(blocker("effect_usage_history_present",
       "Once-per-turn and other effect usage counters cannot be restored through the pre-start card API."));
   }
+  if (hasEntries(runtime.activations) || (runtime.uncertainty?.length ?? 0) > 0) {
+    blockers.push(blocker("effect_runtime_history_present",
+      "Effect runtime activations or unresolved runtime facts cannot be reconstructed in a fresh duel."));
+  }
   if ((state.effectLedger?.activations?.length ?? 0) > 0 ||
       (state.effectLedger?.chainObservations?.length ?? 0) > 0 ||
-      (state.effectLedger?.negations?.length ?? 0) > 0) {
-    blockers.push(blocker("effect_or_chain_history_present",
-      "The observed effect/chain history cannot be reconstructed as live OCGCore state."));
+      (state.effectLedger?.negations?.length ?? 0) > 0 ||
+      (state.effectLedger?.persistentEffects?.length ?? 0) > 0 ||
+      (state.effectLedger?.restrictions?.length ?? 0) > 0 ||
+      (state.effectLedger?.usageCounts?.length ?? 0) > 0 ||
+      (state.eventEvidence?.zoneMovements?.length ?? 0) > 0) {
+    blockers.push(blocker("effect_or_duel_history_present",
+      "Observed effect, chain, restriction, usage or card-movement history cannot be reconstructed as live OCGCore state."));
+  }
+  if ((state.players?.lifePointChanges?.length ?? 0) > 0) {
+    blockers.push(blocker("life_point_history_present",
+      "Life Point history shows that this is not an untouched pre-duel state."));
   }
 
   const completeZones = inventory?.completeZones;
