@@ -114,3 +114,12 @@ The scenario uses the canonical ProjectIgnis script `official/c5318639.lua` for 
 The CI job also runs `ocgcore-wasm-explorer-smoke.ts` against the real WASM binary. It creates a fresh core duel for every branch, re-adds the same deterministic 40-card initial decks, reloads the base Lua environment, and uses `createOcgcoreReplayFactory` to replay each recorded prompt/response path. The sequence explorer enumerates only choices offered by the current `SELECT_IDLECMD` prompt and explores one decision layer. It fails if a replay prompt differs, a branch throws, or no choices are produced.
 
 This verifies the real package → typed bridge → session adapter → replay factory → sequence explorer path, including fresh duel handles and deterministic prompt matching. It remains a bounded simulator test; the explorer explicitly reports `legalityCertified: false` and does not establish Nexus parity or full action-space completeness beyond the prompt enumerator.
+
+
+## Known-state pre-start import boundary
+
+A fourth real-core smoke test verifies that `OCG_DuelNewCard` can construct a known snapshot **before** `startDuel`: for each team it inserts 40 deck cards, one hand card, one face-up monster, one set Spell/Trap, one Graveyard card and one banished card. It sets different starting LP totals and disables opening/turn draws. After the core reaches its first decision window, `duelQueryCount` confirms every requested zone count was preserved exactly.
+
+Observed CI result (run #141, commit `846adba096fd21aca23e820ec807eea589929a4a0523f1e0022ac9a1f40bb387`): both players retained the expected 40/1/1/1/1/1 counts across Deck/Hand/Monster Zone/Spell-Trap Zone/Graveyard/Banished.
+
+This is useful for a future snapshot adapter, but it is not a live mid-duel import. `OcgDuelOptions` only exposes starting LP, opening draw count and draw-per-turn settings; `OcgNewCardInfo` inserts cards before the duel starts. The inspected API does not expose setters for the current turn number/player, current phase, active chain, resolved continuous effects, once-per-turn usage counts or other historical state. The core then begins its own turn/phase flow. Any snapshot-derived simulation must therefore label those missing dimensions and must not claim exact legal-action parity for an arbitrary in-progress Dueling Nexus duel.
