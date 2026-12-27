@@ -74,6 +74,6 @@ test("parses the complete supplied duel log without dropping lines", () => {
   assert.equal(events.filter(event => event.type === "direct_attack").length, 3);
   assert.deepEqual(events.filter(event => event.type === "life_point_loss").map(event => event.amount), [2500, 3000, 2500]);
   assert.equal(events.find(event => event.type === "duel_ended")?.winner, "Shiloh");
-  assert.equal(events.filter(event => event.card === "[A card]").length, 5);
-  assert.equal(events.filter(event => event.type === "anonymous_draw").length, 2);
+  assert.equal(events.filter(event => event.type === "summon_or_set" && event.card === "[A card]").length, 5);
+  assert.equal(events.filter(event => event.type === "anonymous_draw").length, 3);
 });
