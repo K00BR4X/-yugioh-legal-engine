@@ -96,3 +96,14 @@ The database and script repositories are fetched only in CI and are not redistri
 
 
 The JSR 0.1.6 mirror remains documented as an alternative distribution, but the smoke job intentionally uses the npm 0.1.7 build because it provides the default initializer required by the example API. Package provenance identifies wrapper source commit `70003ac4ffc55c32f4061d405a926a693ee2cc6a`; its submodule pointer is the EDOPro core revision listed above.
+
+
+## Real effect-script smoke test
+
+The CI smoke suite now also runs a deterministic card-effect scenario using the pinned Lua scripts:
+- Each player starts with Mystical Space Typhoon in hand and a face-down Pot of Greed on their own Spell/Trap field.
+- The runner reaches the real `SELECT_IDLECMD` prompt and selects Mystical Space Typhoon from the core-offered activatable candidates.
+- It answers the real `SELECT_CARD` target prompt by selecting that player's own set Spell/Trap.
+- It processes the chain and requires a typed `MOVE` event showing Pot of Greed entering the Graveyard.
+
+The scenario uses the canonical ProjectIgnis script `official/c5318639.lua` for Mystical Space Typhoon. This proves that the pinned Lua script was loaded and that the core executed a card effect through the typed prompt/response bridge. It remains a narrow integration fixture, not a complete effect corpus, full ruling validation or Dueling Nexus parity proof.
