@@ -10,7 +10,12 @@ function frame(opcode, payload = []) {
   out.set(body, 4);
   return out;
 }
-function yesNoBuffer() { return frame(OCG_MESSAGE.SELECT_YESNO, [1, 0, 0, 0]); }
+function yesNoBuffer(description = 1) {
+  const payload = new Uint8Array(9);
+  payload[0] = 0;
+  new DataView(payload.buffer).setBigUint64(1, BigInt(description), true);
+  return frame(OCG_MESSAGE.SELECT_YESNO, payload);
+}
 
 test("creates fresh bridge, configures it, and replays recorded choices", async () => {
   const bridges = [];
@@ -47,14 +52,14 @@ test("rejects replay when the prompt differs from the recorded branch", async ()
   const factory = createOcgcoreReplayFactory({
     createBridge: () => ({
       addCard() {}, start() {},
-      process: () => ({ status: OCG_DUEL_STATUS.AWAITING, messageBuffer: frame(OCG_MESSAGE.SELECT_YESNO, [0, 0, 0, 0]) }),
+      process: () => ({ status: OCG_DUEL_STATUS.AWAITING, messageBuffer: yesNoBuffer(0) }),
       respond() {}, destroy() {},
     }),
     configure: session => session.start(),
   });
   const reference = {
     decoded: true, opcode: OCG_MESSAGE.SELECT_YESNO, name: "SELECT_YESNO",
-    prompt: { kind: "yes_no", options: [false, true] },
+    prompt: { kind: "yes_no", player: 0, description: 1, options: [false, true] },
   };
   await assert.rejects(
     factory([{ request: reference, choice: { value: true } }]),
