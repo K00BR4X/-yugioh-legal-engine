@@ -246,7 +246,16 @@ export function appendCorrelationEvidence(previousState, correlationResult) {
     throw new TypeError("An accumulator state and correlation result are required");
   }
   const state = clone(previousState);
+  const correlationKey = item => [
+    item.cardCode ?? "",
+    item.movement?.line ?? "",
+    ...(item.observedSlots ?? []).map(slot => `${slot.direction}:${slot.id}`).sort(),
+  ].join("|");
+  const knownCorrelations = new Set(state.eventEvidence.domEventCorrelations.map(correlationKey));
   for (const correlation of correlationResult.correlated) {
+    const key = correlationKey(correlation);
+    if (knownCorrelations.has(key)) continue;
+    knownCorrelations.add(key);
     const fromSlot = correlation.observedSlots?.find(slot => slot.direction === "from");
     const toSlot = correlation.observedSlots?.find(slot => slot.direction === "to");
     let linkedInstances = [];
@@ -280,7 +289,19 @@ export function appendCorrelationEvidence(previousState, correlationResult) {
       }
     }
   }
-  state.eventEvidence.unresolvedCorrelations.push(...correlationResult.unresolvedEvents);
+  const unresolvedKey = item => [
+    item.cardCode ?? "",
+    (item.candidateLines ?? []).join(","),
+    item.reason ?? "",
+  ].join("|");
+  const knownUnresolved = new Set(state.eventEvidence.unresolvedCorrelations.map(unresolvedKey));
+  for (const item of correlationResult.unresolvedEvents) {
+    const key = unresolvedKey(item);
+    if (!knownUnresolved.has(key)) {
+      state.eventEvidence.unresolvedCorrelations.push(item);
+      knownUnresolved.add(key);
+    }
+  }
   return state;
 }
 
