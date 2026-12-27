@@ -55,3 +55,28 @@ test("does not infer identity when no trusted passcode mapping exists", () => {
   assert.equal(result.correlated.length, 0);
   assert.equal(result.unmatchedDom.length, 1);
 });
+
+
+test("correlates a card leaving the visible hand into a field zone", () => {
+  const handToField = {
+    changes: [
+      {
+        type: "hand",
+        before: { side: "player", cards: [{ cardCode: "31061682" }] },
+        after: { side: "player", cards: [] },
+      },
+      {
+        type: "field",
+        before: { zone: "Monster Zone", cardCode: null },
+        after: { zone: "Monster Zone", cardCode: "31061682" },
+      },
+    ],
+  };
+  const result = correlateDomWithEventLog(handToField, [
+    { card: "Kozmo Farmgirl", from: "Hand", to: "Monster Zone", line: 7 },
+  ], { "Kozmo Farmgirl": "31061682" });
+
+  assert.equal(result.correlated.length, 1);
+  assert.deepEqual(result.correlated[0].dom.from, ["hand"]);
+  assert.deepEqual(result.correlated[0].dom.to, ["monster zone"]);
+});
