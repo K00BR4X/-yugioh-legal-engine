@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { correlateDomWithEventLog } from "./dom-event-correlator.mjs";
+import { reduceEventLog } from "./event-state-reducer.mjs";
 
 const domEvent = {
   changes: [
@@ -79,4 +80,33 @@ test("correlates a card leaving the visible hand into a field zone", () => {
   assert.equal(result.correlated.length, 1);
   assert.deepEqual(result.correlated[0].dom.from, ["hand"]);
   assert.deepEqual(result.correlated[0].dom.to, ["monster zone"]);
+});
+
+
+test("integrates Event Log reducer output with DOM hand-to-field transitions", () => {
+  const { state } = reduceEventLog(
+    "[K0BR4X]: Kozmo Farmgirl was Summoned from the Hand"
+  );
+  const dom = {
+    changes: [
+      {
+        type: "hand",
+        before: { side: "player", cards: [{ cardCode: "31061682" }] },
+        after: { side: "player", cards: [] },
+      },
+      {
+        type: "field",
+        before: { zone: "Monster Zone", cardCode: null },
+        after: { zone: "Monster Zone", cardCode: "31061682" },
+      },
+    ],
+  };
+  const result = correlateDomWithEventLog(dom, state.zoneMovements, {
+    "Kozmo Farmgirl": "31061682",
+  });
+
+  assert.equal(state.zoneMovements[0].from, "Hand");
+  assert.equal(state.zoneMovements[0].to, "Monster Zone");
+  assert.equal(result.correlated.length, 1);
+  assert.equal(result.correlated[0].causalCertainty, "not_established");
 });
