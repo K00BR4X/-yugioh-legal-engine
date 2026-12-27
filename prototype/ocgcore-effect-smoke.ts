@@ -58,6 +58,16 @@ const bridge = createOcgcoreWasmBridgeFactory({ core, createDuelOptions: () => d
 const session = createOcgcoreSessionAdapter(bridge);
 
 try {
+  // Load the shared Lua environment before adding cards: DuelNewCard may execute
+  // each card's initial_effect immediately.
+  for (const name of ["constant.lua", "utility.lua"]) {
+    if (!core.loadScript(bridge.handle, name, requireScript(name))) {
+      throw new Error(`OCGCore rejected base script ${name}`);
+    }
+  }
+  requireScript("c5318639.lua");
+  requireScript("c55144522.lua");
+
   for (const [sequence, card] of deckCards.entries()) {
     session.addCard({ team: 0, duelist: 0, code: card.code, controller: 0,
       location: OcgLocation.DECK, sequence, position: OcgPosition.FACEDOWN_DEFENSE });
@@ -71,12 +81,6 @@ try {
       location: OcgLocation.HAND, sequence: 0, position: OcgPosition.FACEUP_ATTACK });
     session.addCard({ team, duelist: 0, code: pot.code, controller: team,
       location: OcgLocation.SZONE, sequence: 0, position: OcgPosition.FACEDOWN_DEFENSE });
-  }
-
-  for (const name of ["constant.lua", "utility.lua"]) {
-    if (!core.loadScript(bridge.handle, name, readScript(name))) {
-      throw new Error(`OCGCore rejected base script ${name}`);
-    }
   }
 
   session.start();
