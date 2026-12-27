@@ -25,6 +25,15 @@ export function createDuelState() {
     schemaVersion: 1,
     snapshotCount: 0,
     lastObservedAt: null,
+    duel: {
+      turn: null, turnPlayer: null, phase: null, winner: null, ruleset: null,
+      chain: { status: "unknown", links: [], provenance: "not_yet_reconstructed" },
+      decisionWindow: { status: "unknown", candidates: [] },
+    },
+    players: {
+      player: { label: "player", lifePoints: null, lifePointChanges: [] },
+      opponent: { label: "opponent", lifePoints: null, lifePointChanges: [] },
+    },
     field: {},
     cardInstances: {},
     nextInstanceSequence: 1,
@@ -172,10 +181,29 @@ export function appendEventEvidence(previousState, reduction) {
   }
   const state = clone(previousState);
   const evidence = reduction.state;
-  state.eventEvidence.zoneMovements.push(...(evidence.zoneMovements ?? []));
-  state.eventEvidence.knownCardMentions.push(...(evidence.knownCards ?? []));
-  state.eventEvidence.anonymousObservations.push(...(evidence.anonymousObservations ?? []));
-  state.eventEvidence.ambiguities.push(...(evidence.ambiguities ?? []));
+  // Merge explicit timeline facts only; unknown baselines remain unknown.
+  for (const key of ["turn", "turnPlayer", "phase", "winner"]) {
+    if (evidence[key] != null) state.duel[key] = evidence[key];
+  }
+  for (const loss of evidence.lifePointLosses ?? []) {
+    const side = loss.player === state.duel.turnPlayer ? "player" : "opponent";
+    const eventKey = String(loss.line ?? "?") + "|" + String(loss.player ?? "?") + "|" + loss.amount;
+    if (!state.players[side].lifePointChanges.some(item => item.eventKey === eventKey)) {
+      state.players[side].lifePointChanges.push({ ...loss, eventKey, direction: "loss", provenance: "dueling_nexus_event_log" });
+    }
+  }
+  const appendUnique = (target, items, keyOf) => {
+    const seen = new Set(target.map(keyOf));
+    for (const item of items ?? []) {
+      const key = keyOf(item);
+      if (!seen.has(key)) { target.push(item); seen.add(key); }
+    }
+  };
+  const eventKey = item => String(item.line ?? "?") + "|" + String(item.raw ?? item.name ?? item.card ?? "");
+  appendUnique(state.eventEvidence.zoneMovements, evidence.zoneMovements, eventKey);
+  appendUnique(state.eventEvidence.knownCardMentions, evidence.knownCards, eventKey);
+  appendUnique(state.eventEvidence.anonymousObservations, evidence.anonymousObservations, eventKey);
+  appendUnique(state.eventEvidence.ambiguities, evidence.ambiguities, eventKey);
   return state;
 }
 
