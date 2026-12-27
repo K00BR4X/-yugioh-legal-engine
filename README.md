@@ -32,9 +32,10 @@ La compatibilidad con motores de reglas existentes deberá investigarse y valida
 
 - [Arquitectura](docs/architecture.md)
 - [Estado del duelo](docs/game-state.md)
+- [Especificación del razonamiento del duelo](docs/duel-reasoning-spec.md)
 
 ## Estado del proyecto
 
-Fase inicial: definición de arquitectura y modelo de estado.
+Fase inicial: definición de arquitectura, modelo de estado y especificación del razonamiento.
 
 El motor de legalidad y los componentes estratégicos todavía están pendientes de implementación.
