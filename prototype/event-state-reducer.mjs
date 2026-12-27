@@ -27,15 +27,11 @@ function extractMovement(raw) {
   if (!m) return null;
   const [, actor, card, from, explicitTo] = m;
   const verb = raw.match(/ was (sent|added|banished|returned|Summoned|Set|activated|chained) from /)?.[1] ?? null;
-  const destination = explicitTo ?? ({
-    sent: "Graveyard",
+  const inferredDestinations = {
     banished: "Banishment",
-    returned: null,
-    added: null,
     Summoned: "Monster Zone",
-    Set: null,
-    activated: "Spell & Trap Zone",
-  })[verb];
+  };
+  const destination = explicitTo ?? inferredDestinations[verb] ?? null;
   return {
     actor,
     card,
