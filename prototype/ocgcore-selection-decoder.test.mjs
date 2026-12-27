@@ -45,7 +45,7 @@ test("decodes idle command groups and phase choices", () => {
     u8(0);
     const group=(cards,width="u32")=>{u32(cards.length);for(const c of cards){u32(c[0]);u8(c[1]);u8(c[2]);if(width==="u8")u8(c[3]);else u32(c[3]);}};
     group([[11,0,2,0]]); group([]); group([[12,0,4,1]],"u8"); group([]); group([[13,0,3,2]]);
-    u32(1);u32(14);u8(0);u8(4);u32(1);u8(1);u8(0);u8(1);
+    u32(1);u32(14);u8(0);u8(4);u32(1);u64(4);u8(1);u8(1);u8(0);u8(1);
   });
   const p=decodeOcgcoreSelectionMessage(msg(OCG_MESSAGE.SELECT_IDLECMD,payload)).prompt;
   assert.equal(p.actions.summon[0].code,11);
