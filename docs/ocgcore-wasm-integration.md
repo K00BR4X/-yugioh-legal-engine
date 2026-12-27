@@ -70,3 +70,26 @@ Not yet completed: the external WASM package is not installed or pinned in this 
 - JSR API reference: https://jsr.io/@n1xx1/ocgcore-wasm/doc
 - Upstream core repository and AGPL license: https://github.com/edo9300/ygopro-core
 - Emscripten WebAssembly compilation documentation: https://emscripten.org/docs/compiling/WebAssembly.html
+
+
+## Pinned real-core smoke fixture
+
+The repository now includes a GitHub Actions job that downloads the following exact upstream revisions into the ephemeral runner (nothing is committed or uploaded as an artifact):
+
+| Component | Pinned revision |
+|---|---|
+| `@n1xx1/ocgcore-wasm` | JSR `0.1.6`; wrapper source commit `8a26b48295efae57ac5e41fa3cef29ca389d0788` |
+| EDOPro `ygopro-core` submodule | `1e3bcfd95560eea7bddd00ef79a13b247d9a6585` |
+| ProjectIgnis/BabelCDB | `16eb696437fafa64de5c35b9149ca74fa2f6a4ad` |
+| ProjectIgnis/CardScripts | `ca76cb2d7c7cffb886d6dea1548a34129e9cb8c4` |
+
+The fixture extracts 40 distinct cards with `type = 17` (normal monsters) and an OCG/TCG legality bit from the pinned `cards.cdb`. It adds the same 40-card list to both teams, loads `constant.lua` and `utility.lua`, starts a Master Rule 5 duel, waits for a typed decision prompt, submits an available End Phase or pass response through the bridge, and verifies that the core advances without a RETRY message. This tests the real WASM binary and typed bridge path without depending on effect scripts for the chosen normal monsters.
+
+Files:
+- `prototype/prepare-ocgcore-smoke-data.py`: deterministic SQLite CDB extraction.
+- `prototype/ocgcore-wasm-smoke.ts`: real WASM startup, duel, prompt, response and cleanup.
+- `.github/workflows/prototype-tests.yml`: `ocgcore-wasm-smoke` job.
+
+The fixture is a simulator smoke test, not a banlist-valid constructed deck and not a ruling/parity suite. It does not test effect-script execution, Extra Deck mechanics, modern TCG/OCG differences, hidden-information reconstruction, or Dueling Nexus compatibility. Passing it establishes only that this pinned EDOPro core distribution can initialize, process a vanilla-monster duel and accept a typed response with the pinned data files.
+
+The database and script repositories are fetched only in CI and are not redistributed by this project. ProjectIgnis CardScripts is AGPL-3.0-or-later; the core is AGPL-3.0-or-later. Review their notices and source obligations before distributing a combined executable or service. BabelCDB card data is likewise treated as an external upstream resource, not copied into this repository.
