@@ -71,3 +71,5 @@ jobs:
         run: python3 prototype/prepare-ocgcore-smoke-data.py vendor/cards.cdb vendor/cards-smoke.json
       - name: Instantiate WASM core and execute a real duel decision
         run: deno run --allow-read --allow-net prototype/ocgcore-wasm-smoke.ts vendor/cards-smoke.json vendor/CardScripts
+      - name: Resolve a real card effect from the pinned Lua scripts
+        run: deno run --allow-read --allow-net prototype/ocgcore-effect-smoke.ts vendor/cards-smoke.json vendor/CardScripts
