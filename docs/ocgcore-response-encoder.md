@@ -13,3 +13,8 @@ Supported:
 The encoder validates prompt bounds, candidate indexes, duplicate selections, offered phase transitions, available placement slots, counter capacities and exact counter totals. It does not claim that a strategy choice is good or that the core will accept it. The core remains authoritative and can still reject responses.
 
 Unsupported prompt responses throw; no fallback bytes are guessed. Do not reuse response bytes for a different prompt or session. This is an EDOPro/OCGCore response adapter, not Dueling Nexus compatibility.
+
+
+## Session integration
+
+`createOcgcoreSessionAdapter()` exposes `respondToPrompt(request, choice)`. It accepts only the exact decoded request object from the current awaiting batch, encodes the choice with this module, and sends the bytes through the bridge. Prompt objects from earlier batches and unsupported/malformed requests are rejected before bytes reach the core.
