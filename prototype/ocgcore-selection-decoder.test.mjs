@@ -36,9 +36,10 @@ test("decodes card selection bounds and candidates", () => {
 });
 
 test("decodes tribute release values", () => {
-  const payload=bytes(({u8,u32,loc})=>{u8(0);u8(0);u32(1);u32(2);u32(1);u32(555);loc(0,4,1,1);u8(2);});
+  const payload=bytes(({u8,u32})=>{u8(0);u8(0);u32(1);u32(2);u32(1);u32(555);u8(0);u8(4);u32(1);u8(2);});
   const p=decodeOcgcoreSelectionMessage(msg(OCG_MESSAGE.SELECT_TRIBUTE,payload)).prompt;
   assert.equal(p.kind,"tribute_selection"); assert.equal(p.candidates[0].releaseParam,2);
+  assert.equal(p.candidates[0].sequence,1);
 });
 
 test("decodes idle command groups and phase choices", () => {
