@@ -186,3 +186,16 @@ test("blocks an observed face-up card whose battle position was not captured", (
     item.code === "observed_card_position_unknown" &&
     item.slotId === "game-field-player-monster1"));
 });
+
+
+test("rejects runtime usage counters and persistent restrictions stored as keyed objects", () => {
+  const fixture = completeFixture();
+  fixture.state.effectRuntime.usageCounters["turn-3|per_card_name|55144522"] = 1;
+  fixture.state.effectRuntime.restrictions["lock-special-summon"] = { sourceInstanceId: "card-instance-7" };
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  const codes = new Set(plan.blockers.map(item => item.code));
+  assert.ok(codes.has("effect_usage_history_present"));
+  assert.ok(codes.has("resolved_effect_history_present"));
+});
