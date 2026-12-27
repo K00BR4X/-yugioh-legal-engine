@@ -207,7 +207,7 @@ test("accumulates effect and chain observations without treating them as resolve
     "Chain 1: Bottomless Trap Hole",
     "Target: Kozmo Farmgirl",
     "Negated: Some Effect (chain 1)"
-  ].join("\\n"));
+  ].join("\n"));
   const once = appendEventEvidence(createDuelState(), reduction);
   const twice = appendEventEvidence(once, reduction);
   assert.equal(twice.effectLedger.activations.length, 1);
