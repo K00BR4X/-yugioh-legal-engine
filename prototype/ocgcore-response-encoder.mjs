@@ -83,10 +83,22 @@ export function encodeOcgcoreSelectionResponse(request, choice) {
       }
       requireIndex(choice.index, p.candidates.length, "chain");
       return int32(choice.index);
+    case OCG_MESSAGE.SELECT_UNSELECT_CARD: {
+      if (choice.cancel === true) {
+        if (!p.cancelable && !p.finishable) throw new RangeError("This prompt does not permit finishing or cancellation");
+        return int32(-1);
+      }
+      const combinedCount = p.selectable.length + p.unselectable.length;
+      requireIndex(choice.index, combinedCount, "select/unselect");
+      const out = new Uint8Array(8);
+      const view = new DataView(out.buffer);
+      view.setInt32(0, 1, true);
+      writeU32(view, 4, choice.index);
+      return out;
+    }
     case OCG_MESSAGE.SELECT_CARD:
     case OCG_MESSAGE.SELECT_TRIBUTE:
-    case OCG_MESSAGE.SELECT_SUM:
-    case OCG_MESSAGE.SELECT_UNSELECT_CARD: {
+    case OCG_MESSAGE.SELECT_SUM: {
       if (choice.cancel === true) {
         if (!p.cancelable && !(p.kind === "card_selection" && p.min === 0) &&
             !(p.kind === "tribute_selection" && p.min === 0)) {
@@ -94,8 +106,7 @@ export function encodeOcgcoreSelectionResponse(request, choice) {
         }
         return int32(-1);
       }
-      const candidateCount = p.kind === "select_unselect_card" ? p.selectable.length :
-        p.candidates.length;
+      const candidateCount = p.candidates.length;
       const indices = choice.indices;
       requireUniqueIndices(indices, candidateCount, "candidate");
       if (indices.length < (p.min ?? 0) || indices.length > (p.max ?? candidateCount)) {
