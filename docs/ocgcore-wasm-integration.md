@@ -129,13 +129,20 @@ This is useful for a future snapshot adapter, but it is not a live mid-duel impo
 
 Implemented in `prototype/ocgcore-snapshot-importer.mjs`:
 - `buildOcgcoreSnapshotImportPlan(state, options)` converts a canonical accumulator plus an explicitly complete two-team card inventory into exact `OCG_DuelNewCard` records.
-- Requires every team to certify complete Deck, Hand, Monster Zone, Spell/Trap Zone, Extra Deck, Graveyard and banished inventories, plus a non-empty provenance string.
+- Requires every team to certify complete Deck, Hand, Monster Zone, Spell/Trap Zone, Extra Deck, Graveyard and banished inventories, plus a non-empty provenance string. Main Deck size is checked against the configurable 40–60 range (or an explicitly requested exact size).
 - Requires exact card passcodes, OCGCore location/position constants, sequence numbers, controller/team, both starting LP values and explicit board-side mapping.
 - Cross-checks visible DOM monster/spell slots and known hand identities against the complete inventory.
 - Refuses unknown hand identities, unknown occupied-card identities, missing card positions, unsupported/shared slots, duplicate occupied slots, inventory/count mismatches, and unverified deck/pile completeness.
 - Requires explicit `duel.stage === "pre_duel"`, empty chain and no pending decision window. It rejects observed effect/chain history and persistent/usage state that the pre-start API cannot restore.
-- `initializeOcgcoreFromSnapshot(session, plan, {configuredStartingLifePoints})` adds cards and starts only a `ready` plan; on any blocker it adds zero cards and does not start. It also verifies the LP options match the plan.
+- `initializeOcgcoreFromSnapshot(session, plan, {configuredStartingLifePoints})` adds cards and starts only a `ready` plan; on any blocker it adds zero cards and does not start. It also verifies the LP options match the plan and destroys the handle if insertion/start fails partway through.
 
 The existing live accumulator intentionally does not meet these requirements: it does not capture full Deck/Extra Deck/Graveyard/banished inventories, reliable battle positions, complete hand identities, starting LP baselines, or a proven pre-duel stage. Therefore its normal output is rejected with explicit blocker codes. This is the correct behavior; the importer does not turn missing information into fabricated cards or a falsely exact simulator state.
 
 The importer creates a **new pre-duel** core state only. It is not a live-duel attach, rewind, or arbitrary mid-duel restore. A future Nexus bridge must first supply a versioned, complete inventory and the missing state dimensions, or use a separately validated replay-from-start strategy.
+
+
+### Real-core importer integration result
+
+The pinned WASM snapshot smoke now constructs the same canonical accumulator shape and provenance-tagged complete inventory, passes them through `buildOcgcoreSnapshotImportPlan`, and calls `initializeOcgcoreFromSnapshot` to preload the real engine. It then queries both teams' Deck/Hand/MZONE/SZONE/Graveyard/banished counts to verify the import. This exercises the actual importer rather than manually duplicating its `addCard` loop.
+
+The smoke fixture is deliberately a complete synthetic pre-duel state. It validates the importer-to-core integration contract, not the ability to reconstruct a live Nexus game. Normal live accumulator output is still rejected until the missing observations/inventory are genuinely available.
