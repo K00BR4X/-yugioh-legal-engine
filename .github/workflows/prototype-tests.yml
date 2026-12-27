@@ -35,3 +35,28 @@ jobs:
           node-version: 22
       - name: Run parser and reducer tests
         run: node --test prototype/*.test.mjs
+
+
+  ocgcore-wasm-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Download pinned ProjectIgnis card database
+        run: |
+          mkdir -p vendor
+          curl --fail --silent --show-error --location \
+            "https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/16eb696437fafa64de5c35b9149ca74fa2f6a4ad/cards.cdb" \
+            --output vendor/cards.cdb
+      - name: Fetch pinned CardScripts revision
+        run: |
+          git init vendor/CardScripts
+          git -C vendor/CardScripts remote add origin https://github.com/ProjectIgnis/CardScripts.git
+          git -C vendor/CardScripts fetch --depth 1 origin ca76cb2d7c7cffb886d6dea1548a34129e9cb8c4
+          git -C vendor/CardScripts checkout --detach FETCH_HEAD
+      - name: Prepare deterministic normal-monster fixture
+        run: python3 prototype/prepare-ocgcore-smoke-data.py vendor/cards.cdb vendor/cards-smoke.json
+      - name: Instantiate WASM core and execute a real duel decision
+        run: deno run --allow-read --allow-net prototype/ocgcore-wasm-smoke.ts vendor/cards-smoke.json vendor/CardScripts
