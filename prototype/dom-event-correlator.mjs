@@ -90,9 +90,10 @@ export function correlateDomWithEventLog(domEvent, eventLogMovements, cardCodeRe
       if (code !== transition.cardCode) return false;
       const from = normalizeZone(movement.from);
       const to = normalizeZone(movement.to);
-      return (!from || transition.from.includes(from)) &&
-        (!to || transition.to.includes(to)) &&
-        Boolean(from || to);
+      // One matching endpoint can accidentally match an unrelated movement.
+      return Boolean(from && to) &&
+        transition.from.includes(from) &&
+        transition.to.includes(to);
     });
 
     if (candidates.length === 1) {
@@ -102,6 +103,8 @@ export function correlateDomWithEventLog(domEvent, eventLogMovements, cardCodeRe
         dom: transition,
         relation: "identity_and_zone_transition_match",
         causalCertainty: "not_established",
+        observedSlots: transition.slots,
+        identityKey: transition.cardCode,
       });
     } else if (candidates.length > 1) {
       unresolvedEvents.push({
@@ -120,7 +123,8 @@ export function correlateDomWithEventLog(domEvent, eventLogMovements, cardCodeRe
     unresolvedEvents,
     limitations: [
       "Card-name-to-passcode resolution must be supplied by a trusted card database.",
-      "A zone-transition match does not establish effect causality or exact event timing.",
+      "A two-endpoint zone match does not establish effect causality or exact event timing.",
+      "Passcodes identify card names, not unique physical copies; identical copies require slot/time evidence to distinguish instances.",
       "Unknown identities and unobserved intermediate DOM states remain unmatched.",
     ],
   };
