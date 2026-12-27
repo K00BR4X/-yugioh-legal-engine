@@ -36,6 +36,8 @@ function cardFromElement(cardElement) {
     image: src || null,
     // A sleeve/border image is visual decoration, not card identity.
     visualBack: src.includes("/assets/profile/Sleeves/"),
+    // Raw CSS evidence only; this is not a normalized game battle position.
+    presentation: presentationEvidence(cardElement, image),
   };
 }
 
@@ -81,6 +83,7 @@ function readZone(zoneElement) {
     identityKnown: card?.identityKnown ?? false,
     image: card?.image ?? null,
     visualBack: card?.visualBack ?? false,
+    presentation: card?.presentation ?? null,
     stats: [...zoneElement.querySelectorAll(".game-field-stats-text")]
       .map(node => node.textContent.trim()),
   };
