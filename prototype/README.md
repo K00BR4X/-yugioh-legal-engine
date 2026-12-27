@@ -19,3 +19,23 @@ node --test prototype/event-log-parser.test.mjs
 - Does not reconstruct a complete Game State or certify legality.
 
 The conservative observation reducer is in `event-state-reducer.mjs`; its focused and full-case tests are in `event-state-reducer.test.mjs`. It records explicit turn/phase, attacks, LP loss, named-card observations, anonymous observations, and candidate zone movements. It deliberately does not merge chain summaries or infer complete zones. Run both suites with `node --test prototype/*.test.mjs`. A legal-action generator must wait for a rules-backed state model.
+
+
+## Live DOM observer prototype
+
+`live-dom-observer.mjs` is a passive adapter for the Dueling Nexus 3.0 DOM structure observed in Live Observation 001. It reads rendered field slots and hand contents, recognizes visible passcodes from card-image URLs, and preserves face-down cards as occupied with unknown identity.
+
+It debounces DOM mutations and diffs each stable snapshot against the immediately previous committed snapshot. This avoids repeatedly reporting persistent differences against the original baseline. It does not inspect hidden game state, infer card effects, or establish chain causality.
+
+The browser-console entry point is:
+
+```js
+const { observeDuelingNexus } = await import("https://<your-served-module>/live-dom-observer.mjs");
+window.ygoObserver?.disconnect();
+window.ygoObserver = observeDuelingNexus({
+  debounceMs: 300,
+  onChange: event => console.log("[YGO TRANSITION]", event)
+});
+```
+
+The module must be served from a location accessible to the browser; GitHub's raw file URL can be used for a temporary experiment. Stop observation with `window.ygoObserver.disconnect()`. Tests: `node --test prototype/live-dom-observer.test.mjs`.
