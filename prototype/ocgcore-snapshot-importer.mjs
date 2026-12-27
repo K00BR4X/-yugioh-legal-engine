@@ -177,6 +177,15 @@ export function buildOcgcoreSnapshotImportPlan(state, {
       blockers.push(blocker("invalid_card_identity", "Card code must be a positive known passcode.", { team, code: item.code }));
       continue;
     }
+    if (item.identityKnown !== true ||
+        typeof item.identityProvenance !== "string" ||
+        item.identityProvenance.trim() === "" ||
+        ["unknown", "inferred", "placeholder", "fabricated"].includes(item.identityProvenance.toLowerCase())) {
+      blockers.push(blocker("card_identity_not_evidenced",
+        "Every imported card identity needs explicit evidence; hidden or unknown cards cannot be assigned guessed passcodes.",
+        { team, code: item.code, identityProvenance: item.identityProvenance ?? null }));
+      continue;
+    }
     if (!Object.values(locations ?? {}).includes(item.location)) {
       blockers.push(blocker("unknown_card_location", "Card location is not one of the pinned OCGCore location constants.", { team, location: item.location }));
       continue;
