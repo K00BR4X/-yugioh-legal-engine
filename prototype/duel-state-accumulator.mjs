@@ -19,6 +19,8 @@ function cardObservation(source) {
     cardCode: source.cardCode == null ? null : String(source.cardCode),
     identityKnown: source.cardCode != null && source.identityKnown === true,
     visualBack: source.visualBack === true,
+    // Preserve raw rendered CSS as evidence; never normalize it into game position.
+    presentation: source.presentation == null ? null : clone(source.presentation),
   };
 }
 
