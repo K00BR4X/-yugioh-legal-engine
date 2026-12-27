@@ -97,3 +97,17 @@ test("shares a per-card-name count limit across effects using the same name key"
   state = applyEffectRuntimeEvent(state, { type: "activation_attempt", effectId: "name-effect-a", activationId: "a1", controller: 0 });
   assert.equal(canUseEffect(state, "name-effect-b", { controller: 0 }).legal, false);
 });
+
+test("does not consume an activation-count limit twice for duplicate confirmation events", () => {
+  let state = registerEffectDefinition(createEffectRuntimeState(), oncePerTurnDefinition({
+    effectId: "confirmed-once", usage: { limit: 1, scope: "per_effect", consumeOn: "on_activation_not_negated", reset: "each_turn" }
+  }));
+  state = applyEffectRuntimeEvent(state, { type: "turn_start", turnToken: "t1" });
+  state = applyEffectRuntimeEvent(state, { type: "activation_attempt", effectId: "confirmed-once", activationId: "a1", controller: 0 });
+  state = applyEffectRuntimeEvent(state, { type: "activation_not_negated", effectId: "confirmed-once", activationId: "a1", controller: 0 });
+  const afterFirst = Object.values(state.usageCounters).reduce((sum, count) => sum + count, 0);
+  state = applyEffectRuntimeEvent(state, { type: "activation_not_negated", effectId: "confirmed-once", activationId: "a1", controller: 0 });
+  const afterDuplicate = Object.values(state.usageCounters).reduce((sum, count) => sum + count, 0);
+  assert.equal(afterFirst, 1);
+  assert.equal(afterDuplicate, 1);
+});
