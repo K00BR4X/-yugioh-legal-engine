@@ -212,3 +212,6 @@ Tests: `node --test prototype/ocgcore-snapshot-importer.test.mjs`.
 
 
 The real WASM snapshot smoke now routes its deterministic synthetic pre-duel state through `buildOcgcoreSnapshotImportPlan` and `initializeOcgcoreFromSnapshot`; it no longer manually reimplements the card insertion loop. The importer validates inventory provenance, both teams' complete zones, known identities, exact hand contents, observed field slots/positions, LP and empty pre-duel history before calling the real core. Main Deck size defaults to the configurable 40–60 range. Failed insertion destroys the partial handle. See [the real integration result and limitations](../docs/ocgcore-wasm-integration.md).
+
+
+The canonical duel state now carries `duel.stage` (default `unknown`); only an explicitly established `pre_duel` stage can pass the importer. The importer also rejects non-null timeline fields, movement/LP history, and the actual keyed-object effect runtime counters/restrictions, not just array-shaped ledger entries.
