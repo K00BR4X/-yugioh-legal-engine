@@ -11,6 +11,7 @@ const positions = { FACEUP_ATTACK: 1, FACEDOWN_ATTACK: 2, FACEUP_DEFENSE: 4, FAC
 
 function completeFixture() {
   const state = createDuelState();
+  state.snapshotCount = 1;
   state.duel.stage = "pre_duel";
   state.duel.chain.status = "none";
   state.duel.decisionWindow.status = "none";
