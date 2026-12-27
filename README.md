@@ -33,9 +33,10 @@ La compatibilidad con motores de reglas existentes deberá investigarse y valida
 - [Arquitectura](docs/architecture.md)
 - [Estado del duelo](docs/game-state.md)
 - [Especificación del razonamiento del duelo](docs/duel-reasoning-spec.md)
+- [Investigación de logs y replays de Dueling Nexus](docs/dueling-nexus-log-research.md)
 
 ## Estado del proyecto
 
-Fase inicial: definición de arquitectura, modelo de estado y especificación del razonamiento.
+Fase inicial: definición de arquitectura, modelo de estado, especificación del razonamiento e investigación de las fuentes de eventos de Dueling Nexus.
 
-El motor de legalidad y los componentes estratégicos todavía están pendientes de implementación.
+El motor de legalidad, el parser y los componentes estratégicos todavía están pendientes de implementación.
