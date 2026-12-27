@@ -24,7 +24,8 @@ export function buildOcgcoreSnapshotImportPlan(state, {
   startingLifePoints,
   teamByBoardSide = { player: 0, opponent: 1 },
   duelist = 0,
-  expectedDeckSize = 40,
+  expectedDeckSize = null,
+  deckSizeRange = [40, 60],
 } = {}) {
   const blockers = [];
   if (!state || typeof state !== "object") {
@@ -43,8 +44,12 @@ export function buildOcgcoreSnapshotImportPlan(state, {
   if (!finiteInteger(duelist) || duelist < 0) {
     blockers.push(blocker("invalid_duelist", "duelist must be a non-negative integer."));
   }
-  if (!finiteInteger(expectedDeckSize) || expectedDeckSize < 1) {
-    blockers.push(blocker("invalid_expected_deck_size", "expectedDeckSize must be a positive integer."));
+  if (expectedDeckSize !== null && (!finiteInteger(expectedDeckSize) || expectedDeckSize < 1)) {
+    blockers.push(blocker("invalid_expected_deck_size", "expectedDeckSize must be null or a positive integer."));
+  }
+  if (!Array.isArray(deckSizeRange) || deckSizeRange.length !== 2 ||
+      !deckSizeRange.every(finiteInteger) || deckSizeRange[0] < 1 || deckSizeRange[1] < deckSizeRange[0]) {
+    blockers.push(blocker("invalid_deck_size_range", "deckSizeRange must be an ordered pair of positive integers."));
   }
 
   const stage = state.duel?.stage ?? null;
@@ -185,10 +190,13 @@ export function buildOcgcoreSnapshotImportPlan(state, {
   if (Array.isArray(inventory?.cards)) {
     for (const team of [0, 1]) {
       const deckCount = inventory.cards.filter(card => card.team === team && card.location === locations?.DECK).length;
-      if (deckCount !== expectedDeckSize) {
+      const outsideRange = deckCount < deckSizeRange[0] || deckCount > deckSizeRange[1];
+      if ((expectedDeckSize !== null && deckCount !== expectedDeckSize) || outsideRange) {
         blockers.push(blocker("deck_size_mismatch",
-          `Team ${team} has ${deckCount} known deck cards; expected ${expectedDeckSize}.`,
-          { team, actual: deckCount, expected: expectedDeckSize }));
+          expectedDeckSize !== null
+            ? `Team ${team} has ${deckCount} deck cards; expected exactly ${expectedDeckSize}.`
+            : `Team ${team} has ${deckCount} deck cards; expected ${deckSizeRange[0]}-${deckSizeRange[1]}.`,
+          { team, actual: deckCount, expected: expectedDeckSize, allowedRange: deckSizeRange }));
       }
     }
   }
