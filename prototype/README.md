@@ -139,3 +139,8 @@ This is still a protocol/session harness. There is no compiled native/WASM core,
 `ocgcore-sequence-explorer.mjs` builds a bounded response tree by branching only on decoded choices offered by the current core prompt. Its default enumerator exhausts yes/no, option, position, chain, idle-command and battle-command choices. Combinatorial prompts require a custom enumerator that explicitly declares whether its response set is exhaustive; heuristic subsets remain marked incomplete.
 
 Each branch requires a fresh independent session from `createSessionAtPath(path)`, which must replay the initial duel setup and all prior prompt responses. The module does not pretend OCGCore can clone or rewind a duel. It marks opaque/multiple prompts, replay failures, depth/node budgets and incomplete enumerations explicitly. It is a simulator response tree, not a strategic move generator, and `legalityCertified` remains false. See [bounded sequence explorer](../docs/ocgcore-sequence-explorer.md). Tests: `node --test prototype/ocgcore-sequence-explorer.test.mjs`.
+
+
+## OCGCore replay factory
+
+`ocgcore-replay-factory.mjs` implements `createSessionAtPath(path)` for the sequence explorer. It creates a fresh bridge/session per branch, calls a supplied `configure(session)` callback to establish the exact same initial duel, replays prior responses through the typed prompt adapter, and fails closed if a prompt signature differs. See [replay factory documentation](../docs/ocgcore-replay-factory.md). Tests: `node --test prototype/ocgcore-replay-factory.test.mjs`. A real native/WASM bridge and deterministic duel setup are still external requirements.
