@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { reduceEventLog } from "./event-state-reducer.mjs";
+
+test("reduces turn, phase, attacks, LP and winner from explicit observations", () => {
+  const { state, metrics } = reduceEventLog([
+    "Turn 4: [K0BR4X]",
+    "Main Phase 1",
+    "Shiloh's The Bystial Lubellion attacked K0BR4X directly",
+    "[K0BR4X] lost 2500 LP",
+    "Duel ended | Winner: [Shiloh]"
+  ].join("\n"));
+  assert.equal(state.turn, 4);
+  assert.equal(state.turnPlayer, "K0BR4X");
+  assert.equal(state.phase, "Main Phase 1");
+  assert.equal(state.attacks[0].card, "The Bystial Lubellion");
+  assert.equal(state.lifePointLosses[0].amount, 2500);
+  assert.equal(state.winner, "Shiloh");
+  assert.equal(metrics.eventCount, 5);
+});
+
+test("keeps anonymous cards anonymous and does not create a card identity", () => {
+  const { state } = reduceEventLog("[Shiloh]: [A card] was Set from the Hand\n[Shiloh]: A card was drawn from the Deck");
+  assert.equal(state.anonymousObservations.length, 2);
+  assert.equal(state.knownCards.some(card => card.name === "[A card]"), false);
+});
+
+test("records only explicit zone destinations and marks inferred destinations", () => {
+  const { state } = reduceEventLog([
+    "[K0BR4X]: Ghost Ogre & Snow Rabbit was sent from the Hand to the Graveyard",
+    "[Shiloh]: Aluber the Jester of Despia was Summoned from the Hand"
+  ].join("\n"));
+  assert.equal(state.zoneMovements[0].from, "Hand");
+  assert.equal(state.zoneMovements[0].to, "Graveyard");
+  assert.equal(state.zoneMovements[0].destinationExplicit, true);
+  assert.equal(state.zoneMovements[1].to, "Monster Zone");
+  assert.equal(state.zoneMovements[1].destinationExplicit, false);
+});
+
+test("does not merge repeated visible chain numbers into a global chain identity", () => {
+  const { state } = reduceEventLog([
+    "[Shiloh]: Aluber was chained from the Monster Zone (chain 1)",
+    "[Shiloh]: Albion was chained from the Graveyard (chain 1)"
+  ].join("\n"));
+  assert.equal(state.ambiguities.length, 2);
+  assert.deepEqual(state.ambiguities.map(x => x.visibleChainNumber), [1, 1]);
+});
