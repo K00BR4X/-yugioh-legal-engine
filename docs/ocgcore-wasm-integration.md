@@ -107,3 +107,10 @@ The CI smoke suite now also runs a deterministic card-effect scenario using the 
 - It processes the chain and requires a typed `MOVE` event showing Pot of Greed entering the Graveyard.
 
 The scenario uses the canonical ProjectIgnis script `official/c5318639.lua` for Mystical Space Typhoon. This proves that the pinned Lua script was loaded and that the core executed a card effect through the typed prompt/response bridge. It remains a narrow integration fixture, not a complete effect corpus, full ruling validation or Dueling Nexus parity proof.
+
+
+## Real-core replay and branching smoke test
+
+The CI job also runs `ocgcore-wasm-explorer-smoke.ts` against the real WASM binary. It creates a fresh core duel for every branch, re-adds the same deterministic 40-card initial decks, reloads the base Lua environment, and uses `createOcgcoreReplayFactory` to replay each recorded prompt/response path. The sequence explorer enumerates only choices offered by the current `SELECT_IDLECMD` prompt and explores one decision layer. It fails if a replay prompt differs, a branch throws, or no choices are produced.
+
+This verifies the real package → typed bridge → session adapter → replay factory → sequence explorer path, including fresh duel handles and deterministic prompt matching. It remains a bounded simulator test; the explorer explicitly reports `legalityCertified: false` and does not establish Nexus parity or full action-space completeness beyond the prompt enumerator.
