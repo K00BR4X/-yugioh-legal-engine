@@ -104,6 +104,27 @@ export function normalizeOcgcoreBatch({ status, messageBuffer }) {
   if (![OCG_DUEL_STATUS.END, OCG_DUEL_STATUS.AWAITING, OCG_DUEL_STATUS.CONTINUE].includes(status)) {
     throw new TypeError("Unknown OCG_DuelProcess status");
   }
+  const typedMessages = Array.isArray(arguments[0]?.messages) ? arguments[0].messages : null;
+  if (typedMessages) {
+    const selectionRequests = Array.isArray(arguments[0].selectionRequests) ? arguments[0].selectionRequests : [];
+    return {
+      engine: "ocgcore",
+      status: status === OCG_DUEL_STATUS.END ? "ended" :
+        status === OCG_DUEL_STATUS.AWAITING ? "awaiting_response" : "continuing",
+      messages: typedMessages,
+      selectionRequests,
+      decisionWindow: status === OCG_DUEL_STATUS.AWAITING ? {
+        status: "awaiting_response",
+        prompts: selectionRequests,
+        completeness: selectionRequests.length === 0 ? "awaiting_without_decoded_selection_request" :
+          selectionRequests.every(request => request.decoded) ? "selection_payloads_decoded" :
+            "selection_payloads_opaque_or_malformed",
+      } : { status: "not_waiting" },
+      legalActions: null,
+      legalityCertified: false,
+      provenance: { status: "OCG_DuelProcess", messages: "ocgcore-wasm OcgMessage[]", apiVersion: "runtime_reported" },
+    };
+  }
   const messages = parseOcgcoreMessageBuffer(messageBuffer ?? new Uint8Array());
   const selectionRequests = messages.filter(message => SELECTION_MESSAGES.has(message.opcode)).map(message => {
     try {
