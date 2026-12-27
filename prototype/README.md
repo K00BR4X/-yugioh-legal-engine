@@ -18,4 +18,4 @@ node --test prototype/event-log-parser.test.mjs
 - Preserves unrecognized lines instead of dropping them.
 - Does not reconstruct a complete Game State or certify legality.
 
-The next implementation stage is to add explicit event relations and a state reducer, then validate those transitions against the full supplied Event Log. A legal-action generator must wait for a rules-backed state model.
+The conservative observation reducer is in `event-state-reducer.mjs`; its focused and full-case tests are in `event-state-reducer.test.mjs`. It records explicit turn/phase, attacks, LP loss, named-card observations, anonymous observations, and candidate zone movements. It deliberately does not merge chain summaries or infer complete zones. Run both suites with `node --test prototype/*.test.mjs`. A legal-action generator must wait for a rules-backed state model.
