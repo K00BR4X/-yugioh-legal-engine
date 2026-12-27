@@ -78,7 +78,7 @@ test("diffs consecutive snapshots and does not repeat persistent differences", (
 });
 
 
-test("preserves raw CSS orientation evidence without labeling battle position", () => {
+// Regression coverage for presentation metadata added to the passive DOM snapshot.\ntest("preserves raw CSS orientation evidence without labeling battle position", () => {
   const image = {
     kind: "image",
     style: { transform: "rotate(180deg)" },
