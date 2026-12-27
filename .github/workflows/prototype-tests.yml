@@ -73,3 +73,5 @@ jobs:
         run: deno run --allow-read --allow-net prototype/ocgcore-wasm-smoke.ts vendor/cards-smoke.json vendor/CardScripts
       - name: Resolve a real card effect from the pinned Lua scripts
         run: deno run --allow-read --allow-net prototype/ocgcore-effect-smoke.ts vendor/cards-smoke.json vendor/CardScripts
+      - name: Explore a real-core decision tree with replayed branches
+        run: deno run --allow-read --allow-net prototype/ocgcore-wasm-explorer-smoke.ts vendor/cards-smoke.json vendor/CardScripts
