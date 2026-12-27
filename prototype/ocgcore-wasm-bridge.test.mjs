@@ -79,7 +79,7 @@ test("WASM bridge creates isolated duel handles and sends typed responses", asyn
 test("rejects stale typed prompts and unsupported SORT_CHAIN responses", () => {
   const core = fakeCore([{ type: OCG_MESSAGE.SORT_CHAIN, player: 0, cards: [] }]);
   const bridgeFactory = createOcgcoreWasmBridgeFactory({
-    core, createDuelOptions: () => ({ flags: 0n, seed: [1n, 2n, 3n, 4n] }),
+    core, createDuelOptions: () => ({ flags: 0n, seed: [1n, 2n, 3n, 4n], cardReader: () => null, scriptReader: () => null }),
   });
   const session = createOcgcoreSessionAdapter(bridgeFactory());
   session.start();
