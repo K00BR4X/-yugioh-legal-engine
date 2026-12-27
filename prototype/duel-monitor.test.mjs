@@ -72,7 +72,7 @@ test("monitor updates canonical field from observer transitions without inferrin
   });
   const slot = monitor.getState().field["game-field-player-monster1"];
   assert.equal(slot.card.cardCode, "31061682");
-  assert.equal(slot.card.presentation, undefined);
+  assert.deepEqual(slot.card.presentation, { cardTransform: "rotate(180deg)" });
   assert.equal(slot.card.battlePosition, undefined);
   assert.equal(monitor.getState().snapshotCount, 2);
   monitor.stop();
