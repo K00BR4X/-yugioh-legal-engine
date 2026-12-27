@@ -21,15 +21,15 @@ const cardByCode = new Map(allCards.map((card: any) => [
 ]));
 
 function readScript(name: string): string | null {
-  const normalized = name.replaceAll("\\\\", "/").replace(/^\\/+/, "");
-  if (normalized.split("/").includes("..")) throw new Error(`Unsafe Lua script path: ${name}`);
+  const normalized = name.replaceAll("\\", "/").replace(/^\/+/, "");
+  if (normalized.split("/").includes("..")) throw new Error("Unsafe Lua script path: " + name);
   const candidates = normalized.includes("/")
-    ? [`${scriptRoot}/${normalized}`]
-    : /^c\\d+\\.lua$/.test(normalized)
-      ? [`${scriptRoot}/official/${normalized}`, `${scriptRoot}/unofficial/${normalized}`]
+    ? [scriptRoot + "/" + normalized]
+    : /^c\d+\.lua$/.test(normalized)
+      ? [scriptRoot + "/official/" + normalized, scriptRoot + "/unofficial/" + normalized]
       : normalized === "proc_unofficial.lua"
-        ? [`${scriptRoot}/unofficial/${normalized}`]
-        : [`${scriptRoot}/${normalized}`];
+        ? [scriptRoot + "/unofficial/" + normalized]
+        : [scriptRoot + "/" + normalized];
   for (const path of candidates) {
     try {
       return Deno.readTextFileSync(path);
@@ -41,7 +41,7 @@ function readScript(name: string): string | null {
 }
 function requireScript(name: string): string {
   const script = readScript(name);
-  if (script === null) throw new Error(`Required CardScripts file is missing: ${name}`);
+  if (script === null) throw new Error("Required CardScripts file is missing: " + name);
   return script;
 }
 
