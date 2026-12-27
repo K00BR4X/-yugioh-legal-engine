@@ -195,7 +195,7 @@ export function buildOcgcoreSnapshotImportPlan(state, {
 
   // Cross-check public DOM identities against the purported complete inventory.
   for (const slot of knownObserved) {
-    const match = slot.id?.match(/^game-field-(player|opponent)-(monster|spell)(\\d+)$/);
+    const match = slot.id?.match(/^game-field-(player|opponent)-(monster|spell)(\d+)$/);
     if (!match) {
       blockers.push(blocker("observed_slot_mapping_unsupported",
         "This occupied slot (including shared Extra Monster Zones and aggregate piles) has no verified OCGCore slot mapping.",
