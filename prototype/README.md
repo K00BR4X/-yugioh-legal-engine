@@ -184,3 +184,10 @@ const createSessionAtPath = createOcgcoreReplayFactory({
 ```
 
 The same initialized core may host multiple independent duel handles; each replay branch gets a new handle and must receive identical deterministic options, initial cards, database, scripts and seed. The caller owns card/script loading and must fail on missing data. The typed bridge supports current selection prompts except `SORT_CHAIN` responses, which the published wrapper's response union does not expose; that case fails closed. The included tests use a fake core API and do not prove the external WASM binary, database or scripts are operational. Tests: `node --test prototype/ocgcore-wasm-bridge.test.mjs`.
+
+
+### Real WASM smoke test
+
+GitHub Actions now has a separate `ocgcore-wasm-smoke` job. It fetches pinned upstream revisions of the JSR WASM package, ProjectIgnis/BabelCDB and CardScripts, creates a deterministic 40-normal-monster fixture, initializes the real synchronous WASM core, starts a duel, submits one typed response and verifies the core advances without rejecting it. The downloads stay in the ephemeral CI runner; no external card database, Lua scripts or WASM binary are committed.
+
+The smoke test is intentionally narrow: vanilla monsters only, Master Rule 5, and no claim of Dueling Nexus parity. See [the integration research and pinned inputs](../docs/ocgcore-wasm-integration.md).
