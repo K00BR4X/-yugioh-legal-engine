@@ -122,3 +122,6 @@ Tests: `node --test prototype/ocgcore-*.test.mjs`. Research and compatibility bo
 ## Typed OCGCore selection prompts
 
 `ocgcore-selection-decoder.mjs` decodes version-pinned layouts for yes/no, effect yes/no, options, positions, chains, card/tribute selections, idle commands and battle commands. `normalizeOcgcoreBatch()` now includes these typed prompts in `decisionWindow.prompts`, while malformed and not-yet-supported payloads remain explicitly undecoded. This still does not turn prompts into strategy recommendations; prompt candidates are only the core's current choices. Tests: `node --test prototype/ocgcore-selection-decoder.test.mjs prototype/ocgcore-protocol.test.mjs`.
+
+
+The typed selection decoder now also handles placement/disable-field masks, counter allocation, sum-selection mandatory/optional groups, select/unselect-card prompts, and card/chain sorting. The exact layouts are pinned to the EDOPro core source revision in `docs/ocgcore-selection-decoder.md`; unsupported messages remain opaque.
