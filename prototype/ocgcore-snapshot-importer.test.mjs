@@ -96,7 +96,7 @@ test("rejects incomplete effect/chain history and missing LP", () => {
   const codes = new Set(plan.blockers.map(item => item.code));
   assert.ok(codes.has("chain_state_not_empty"));
   assert.ok(codes.has("starting_life_points_unknown"));
-  assert.ok(codes.has("effect_or_chain_history_present"));
+  assert.ok(codes.has("effect_or_duel_history_present"));
 });
 
 test("does not add any cards or start the core when the plan is blocked", () => {
