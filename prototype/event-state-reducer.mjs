@@ -32,12 +32,24 @@ function extractMovement(raw) {
     Summoned: "Monster Zone",
   };
   const destination = explicitTo ?? inferredDestinations[verb] ?? null;
+  const location = (zone, explicit) => zone == null ? null : ({
+    zone,
+    slotIndex: null,
+    column: null,
+    boardSide: null,
+    zoneExplicit: explicit,
+    slotKnown: false,
+    columnKnown: false,
+    certainty: "zone_observed_slot_unknown",
+  });
   return {
     actor,
     card,
     verb,
     from,
     to: destination,
+    fromLocation: location(from, true),
+    toLocation: location(destination, explicitTo !== undefined),
     destinationExplicit: explicitTo !== undefined,
     certainty: "observed_text",
   };
