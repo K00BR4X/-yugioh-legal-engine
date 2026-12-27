@@ -28,6 +28,7 @@ export function createDuelState() {
     snapshotCount: 0,
     lastObservedAt: null,
     duel: {
+      stage: "unknown",
       turn: null, turnPlayer: null, phase: null, winner: null, ruleset: null,
       chain: { status: "unknown", links: [], provenance: "not_yet_reconstructed" },
       decisionWindow: { status: "unknown", candidates: [] },
