@@ -72,3 +72,5 @@ A correlation is an identity-and-zone-transition match, **not proof of effect ca
 - Event Log movements are not applied to the board until a future correlation layer can establish a sufficiently reliable match.
 
 Run the accumulator tests with `node --test prototype/duel-state-accumulator.test.mjs`.
+
+The accumulator also accepts correlation output through `appendCorrelationEvidence(state, result)`. Matches and unresolved candidates are retained in `eventEvidence.domEventCorrelations` and `eventEvidence.unresolvedCorrelations`; they do **not** rewrite board occupancy. Correlation now preserves observed DOM slot IDs/side/index and distinguishes the Extra Monster Zone from the Extra Deck. Column coordinates remain deliberately unset pending a verified board-coordinate mapping.
