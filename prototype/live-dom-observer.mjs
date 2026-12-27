@@ -5,7 +5,7 @@
  * remain occupied with cardCode=null. No hidden game internals are accessed.
  */
 
-function cardFromElement(cardElement) {
+function classText(element) {\n  const value = element?.className;\n  if (typeof value === "string") return value;\n  return typeof value?.baseVal === "string" ? value.baseVal : null;\n}\n\nfunction presentationEvidence(cardElement, image) {\n  if (!cardElement) return null;\n  return {\n    cardClass: classText(cardElement),\n    cardStyle: cardElement.getAttribute?.("style") ?? null,\n    cardTransform: cardElement.style?.transform ?? null,\n    imageClass: classText(image),\n    imageStyle: image?.getAttribute?.("style") ?? null,\n    imageTransform: image?.style?.transform ?? null,\n  };\n}\n\nfunction cardFromElement(cardElement) {
   if (!cardElement) return null;
   const image = cardElement.querySelector(".card-image-element");
   const src = image?.getAttribute("src") ?? "";
