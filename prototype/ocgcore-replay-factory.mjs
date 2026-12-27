@@ -30,6 +30,9 @@ export function createOcgcoreReplayFactory({
 
   return async function createSessionAtPath(path = []) {
     if (!Array.isArray(path)) throw new TypeError("Replay path must be an array");
+    if (path.length > maxReplaySteps) {
+      throw new Error(`Replay path length ${path.length} exceeds maxReplaySteps ${maxReplaySteps}`);
+    }
     const session = createOcgcoreSessionAdapter(await createBridge());
     let configured = false;
     try {
