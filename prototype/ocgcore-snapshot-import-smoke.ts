@@ -45,6 +45,7 @@ function requireScript(name: string): string {
 }
 
 const state = createDuelState();
+state.snapshotCount = 1;
 state.duel.stage = "pre_duel";
 state.duel.chain.status = "none";
 state.duel.decisionWindow.status = "none";
