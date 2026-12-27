@@ -88,3 +88,12 @@ test("records missing definitions and unmatched lifecycle events as uncertainty"
   state = applyEffectRuntimeEvent(state, { type: "effect_resolved", activationId: "no-such-activation", applied: true });
   assert.equal(state.uncertainty.length, 2);
 });
+
+test("shares a per-card-name count limit across effects using the same name key", () => {
+  let state = createEffectRuntimeState();
+  state = registerEffectDefinition(state, oncePerTurnDefinition({ effectId: "name-effect-a", usage: { limit: 1, scope: "per_card_name", key: "shared-name", consumeOn: "on_attempt", reset: "each_turn" } }));
+  state = registerEffectDefinition(state, oncePerTurnDefinition({ effectId: "name-effect-b", usage: { limit: 1, scope: "per_card_name", key: "shared-name", consumeOn: "on_attempt", reset: "each_turn" } }));
+  state = applyEffectRuntimeEvent(state, { type: "turn_start", turnToken: "t1" });
+  state = applyEffectRuntimeEvent(state, { type: "activation_attempt", effectId: "name-effect-a", activationId: "a1", controller: 0 });
+  assert.equal(canUseEffect(state, "name-effect-b", { controller: 0 }).legal, false);
+});
