@@ -46,12 +46,14 @@ test("rejects truncated prefixes, zero lengths and truncated frames", () => {
 test("awaiting status does not fabricate selectable candidates or legal actions", () => {
   const result = normalizeOcgcoreBatch({
     status: OCG_DUEL_STATUS.AWAITING,
-    messageBuffer: frame([OCG_MESSAGE.SELECT_CHAIN, 1, 2, 3]),
+    messageBuffer: frame([OCG_MESSAGE.SELECT_CHAIN, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
   });
   assert.equal(result.status, "awaiting_response");
   assert.equal(result.selectionRequests.length, 1);
-  assert.equal(result.selectionRequests[0].candidates, null);
-  assert.equal(result.decisionWindow.completeness, "selection_payloads_opaque");
+  assert.equal(result.selectionRequests[0].decoded, true);
+  assert.equal(result.selectionRequests[0].prompt.kind, "chain");
+  assert.deepEqual(result.selectionRequests[0].prompt.candidates, []);
+  assert.equal(result.decisionWindow.completeness, "selection_payloads_decoded");
   assert.equal(result.legalActions, null);
   assert.equal(result.legalityCertified, false);
 });
