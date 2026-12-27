@@ -19,6 +19,13 @@ function emptyState() {
     anonymousObservations: [],
     ambiguities: [],
     unsupported: [],
+    effectObservations: {
+      activations: [],
+      chainObservations: [],
+      negations: [],
+      targets: [],
+      cardStateChanges: [],
+    },
   };
 }
 
@@ -99,12 +106,52 @@ function applyEvent(state, event) {
       raw,
     });
   }
-  if (event.type === "activation_or_chain" || event.type === "chain_summary") {
+  if (event.type === "activation_or_chain") {
+    state.effectObservations.activations.push({
+      line: event.index, actor: event.actor, card: event.card,
+      visibleChainNumber: event.chainNumber, status: "activation_or_chain_observed",
+      raw, provenance: "dueling_nexus_event_log",
+      resolution: "unknown",
+    });
+    state.effectObservations.chainObservations.push({
+      line: event.index, kind: "activation_or_chain",
+      visibleChainNumber: event.chainNumber, raw,
+      chainIdentity: null, provenance: "dueling_nexus_event_log",
+    });
     state.ambiguities.push({
       kind: "chain_relation_not_resolved",
       line: event.index,
       visibleChainNumber: event.chainNumber,
       raw,
+    });
+  } else if (event.type === "chain_summary") {
+    state.effectObservations.chainObservations.push({
+      line: event.index, kind: "chain_summary",
+      visibleChainNumber: event.chainNumber, card: event.card, raw,
+      chainIdentity: null, provenance: "dueling_nexus_event_log",
+    });
+    state.ambiguities.push({
+      kind: "chain_relation_not_resolved",
+      line: event.index,
+      visibleChainNumber: event.chainNumber,
+      raw,
+    });
+  } else if (event.type === "negation") {
+    state.effectObservations.negations.push({
+      line: event.index, card: event.card, raw,
+      chainNumber: event.chainNumber, meaning: "negation_marker_observed",
+      provenance: "dueling_nexus_event_log",
+    });
+  } else if (event.type === "target") {
+    state.effectObservations.targets.push({
+      line: event.index, targetText: raw.slice("Target: ".length), raw,
+      provenance: "dueling_nexus_event_log",
+    });
+  } else if (event.type === "card_state_change") {
+    state.effectObservations.cardStateChanges.push({
+      line: event.index, card: event.card, raw,
+      stateText: raw.split(" has been changed to ").slice(1).join(" has been changed to "),
+      provenance: "dueling_nexus_event_log",
     });
   }
   if (event.type === "unknown" || event.type === "player_event" ||
