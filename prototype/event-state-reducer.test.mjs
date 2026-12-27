@@ -45,3 +45,21 @@ test("does not merge repeated visible chain numbers into a global chain identity
   assert.equal(state.ambiguities.length, 2);
   assert.deepEqual(state.ambiguities.map(x => x.visibleChainNumber), [1, 1]);
 });
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+test("reduces the full case study while preserving uncertainty", () => {
+  const fixture = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "case-study-001.event.log");
+  const raw = readFileSync(fixture, "utf8");
+  const { state, metrics } = reduceEventLog(raw);
+  assert.equal(metrics.eventCount, 159);
+  assert.equal(state.turn, 5);
+  assert.equal(state.turnPlayer, "Shiloh");
+  assert.equal(state.winner, "Shiloh");
+  assert.deepEqual(state.lifePointLosses.map(item => item.amount), [2500, 3000, 2500]);
+  assert.equal(state.attacks.length, 3);
+  assert.ok(state.anonymousObservations.length >= 5);
+  assert.ok(state.ambiguities.length > 0);
+});
