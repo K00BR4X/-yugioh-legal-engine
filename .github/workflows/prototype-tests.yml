@@ -75,3 +75,5 @@ jobs:
         run: deno run --allow-read --allow-net prototype/ocgcore-effect-smoke.ts vendor/cards-smoke.json vendor/CardScripts
       - name: Explore a real-core decision tree with replayed branches
         run: deno run --allow-read --allow-net prototype/ocgcore-wasm-explorer-smoke.ts vendor/cards-smoke.json vendor/CardScripts
+      - name: Verify pre-start import of a known duel snapshot
+        run: deno run --allow-read --allow-net prototype/ocgcore-snapshot-import-smoke.ts vendor/cards-smoke.json vendor/CardScripts
