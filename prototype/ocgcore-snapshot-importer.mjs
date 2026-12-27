@@ -52,6 +52,18 @@ export function buildOcgcoreSnapshotImportPlan(state, {
     blockers.push(blocker("invalid_deck_size_range", "deckSizeRange must be an ordered pair of positive integers."));
   }
 
+  if (!Number.isInteger(state.snapshotCount) || state.snapshotCount < 1 ||
+      !state.field || Object.keys(state.field).length === 0) {
+    blockers.push(blocker("dom_snapshot_missing",
+      "At least one normalized DOM field snapshot is required to cross-check the supplied inventory."));
+  }
+  for (const side of SIDES) {
+    if (!state.hands?.[side] || !Number.isInteger(state.hands[side].count)) {
+      blockers.push(blocker("hand_observation_missing",
+        `A normalized hand observation for ${side} is required.`, { side }));
+    }
+  }
+
   const stage = state.duel?.stage ?? null;
   if (stage !== "pre_duel") {
     blockers.push(blocker("not_a_pre_duel_snapshot",
