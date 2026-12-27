@@ -4,7 +4,6 @@
  * A match means the same resolved card identity appears to move between the
  * observed zones. It does not prove effect causality or resolution timing.
  */
-
 function normalizeZone(value) {
   if (!value) return null;
   const text = String(value).trim().toLowerCase();
@@ -13,7 +12,8 @@ function normalizeZone(value) {
   if (text.includes("spell") || text.includes("trap")) return "spell & trap zone";
   if (text.includes("banish")) return "banishment";
   if (text.includes("grave")) return "graveyard";
-  if (text.includes("deck")) return text.includes("extra") ? "extra deck" : "deck";
+  if (text.includes("extra")) return "extra deck";
+  if (text.includes("deck")) return "deck";
   return text;
 }
 
@@ -23,27 +23,50 @@ function cardCodeFor(name, resolver) {
   return value == null ? null : String(value);
 }
 
+function addTransition(map, code, direction, zone) {
+  if (!code) return;
+  const key = String(code);
+  const entry = map.get(key) ?? { cardCode: key, from: [], to: [] };
+  const normalized = normalizeZone(zone);
+  if (normalized && !entry[direction].includes(normalized)) entry[direction].push(normalized);
+  map.set(key, entry);
+}
+
 function collectDomTransitions(domEvent) {
   const byCode = new Map();
   for (const change of domEvent?.changes ?? []) {
-    if (change.type !== "field" && change.type !== "hand") continue;
-    const before = change.before;
-    const after = change.after;
-    const codeBefore = before?.cardCode ?? null;
-    const codeAfter = after?.cardCode ?? null;
-
-    if (codeBefore && codeBefore !== codeAfter) {
-      const entry = byCode.get(String(codeBefore)) ?? { cardCode: String(codeBefore), from: [], to: [] };
-      entry.from.push(normalizeZone(before.zone ?? (change.type === "hand" ? "hand" : null)));
-      byCode.set(String(codeBefore), entry);
+    if (change.type === "field") {
+      const before = change.before;
+      const after = change.after;
+      if (before?.cardCode && before.cardCode !== after?.cardCode) {
+        addTransition(byCode, before.cardCode, "from", before.zone);
+      }
+      if (after?.cardCode && after.cardCode !== before?.cardCode) {
+        addTransition(byCode, after.cardCode, "to", after.zone);
+      }
+      continue;
     }
-    if (codeAfter && codeAfter !== codeBefore) {
-      const entry = byCode.get(String(codeAfter)) ?? { cardCode: String(codeAfter), from: [], to: [] };
-      entry.to.push(normalizeZone(after.zone ?? (change.type === "hand" ? "hand" : null)));
-      byCode.set(String(codeAfter), entry);
+
+    if (change.type === "hand") {
+      const beforeCodes = (change.before?.cards ?? []).map(card => card.cardCode).filter(Boolean);
+      const afterCodes = (change.after?.cards ?? []).map(card => card.cardCode).filter(Boolean);
+      const beforeCounts = countCodes(beforeCodes);
+      const afterCounts = countCodes(afterCodes);
+      for (const [code, count] of beforeCounts) {
+        if (count > (afterCounts.get(code) ?? 0)) addTransition(byCode, code, "from", "Hand");
+      }
+      for (const [code, count] of afterCounts) {
+        if (count > (beforeCounts.get(code) ?? 0)) addTransition(byCode, code, "to", "Hand");
+      }
     }
   }
   return [...byCode.values()];
+}
+
+function countCodes(codes) {
+  const counts = new Map();
+  for (const code of codes) counts.set(code, (counts.get(code) ?? 0) + 1);
+  return counts;
 }
 
 /**
