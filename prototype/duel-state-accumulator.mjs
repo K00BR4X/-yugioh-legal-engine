@@ -191,7 +191,40 @@ export function appendCorrelationEvidence(previousState, correlationResult) {
     throw new TypeError("An accumulator state and correlation result are required");
   }
   const state = clone(previousState);
-  state.eventEvidence.domEventCorrelations.push(...correlationResult.correlated);
+  for (const correlation of correlationResult.correlated) {
+    const fromSlot = correlation.observedSlots?.find(slot => slot.direction === "from");
+    const toSlot = correlation.observedSlots?.find(slot => slot.direction === "to");
+    let linkedInstances = [];
+    if (fromSlot && toSlot) {
+      linkedInstances = Object.values(state.cardInstances).filter(instance =>
+        instance.identityKey === String(correlation.cardCode) &&
+        (instance.transitions ?? []).some(transition =>
+          transition.from === fromSlot.id && transition.to === toSlot.id
+        )
+      );
+    }
+    if (linkedInstances.length === 1) {
+      state.eventEvidence.domEventCorrelations.push({
+        ...correlation,
+        instanceId: linkedInstances[0].instanceId,
+        instanceLinkCertainty: "unique_instance_slot_transition_match",
+      });
+    } else {
+      state.eventEvidence.domEventCorrelations.push({
+        ...correlation,
+        instanceId: null,
+        instanceLinkCertainty: "not_established",
+      });
+      if (fromSlot && toSlot) {
+        state.eventEvidence.unresolvedCorrelations.push({
+          cardCode: correlation.cardCode,
+          candidateLines: [correlation.movement?.line].filter(Number.isInteger),
+          candidateInstanceIds: linkedInstances.map(instance => instance.instanceId),
+          reason: linkedInstances.length ? "multiple_instance_transitions_match" : "no_instance_transition_matches_observed_slots",
+        });
+      }
+    }
+  }
   state.eventEvidence.unresolvedCorrelations.push(...correlationResult.unresolvedEvents);
   return state;
 }
