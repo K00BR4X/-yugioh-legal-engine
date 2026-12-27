@@ -167,3 +167,36 @@ test("records departure from the observed field without guessing destination", (
   assert.equal(b.cardInstances[id].transitions[0].to, null);
   assert.equal(b.cardInstances[id].transitions[0].certainty, "observed_field_departure_destination_unknown");
 });
+
+test("links an Event Log movement to one physical instance only when slot history matches", () => {
+  const first = applyDomSnapshot(createDuelState(), { field: [
+    slot("game-field-player-monster1", "31061682"),
+    { id: "game-field-player-banished", boardSide: "player", zone: "Banishment", occupied: false }
+  ], hands: emptyHands() });
+  const instanceId = first.field["game-field-player-monster1"].card.instanceId;
+  const second = applyDomSnapshot(first, { field: [
+    { id: "game-field-player-monster1", boardSide: "player", zone: "Monster Zone", slotIndex: 1, occupied: false },
+    { id: "game-field-player-banished", boardSide: "player", zone: "Banishment", occupied: true, cardCode: "31061682", identityKnown: true }
+  ], hands: emptyHands() });
+  const { state: logState } = reduceEventLog("[K0BR4X]: Kozmo Farmgirl was banished from the Monster Zone");
+  const dom = { changes: [
+    { type: "field", zone: "game-field-player-monster1", before: { zone: "Monster Zone", boardSide: "player", slotIndex: 1, cardCode: "31061682" }, after: { zone: "Monster Zone", boardSide: "player", slotIndex: 1, cardCode: null } },
+    { type: "field", zone: "game-field-player-banished", before: { zone: "Banishment", boardSide: "player", cardCode: null }, after: { zone: "Banishment", boardSide: "player", cardCode: "31061682" } }
+  ] };
+  const correlation = correlateDomWithEventLog(dom, logState.zoneMovements, { "Kozmo Farmgirl": "31061682" });
+  const result = appendCorrelationEvidence(second, correlation);
+  assert.equal(result.eventEvidence.domEventCorrelations.length, 1);
+  assert.equal(result.eventEvidence.domEventCorrelations[0].instanceId, instanceId);
+  assert.equal(result.eventEvidence.domEventCorrelations[0].instanceLinkCertainty, "unique_instance_slot_transition_match");
+});
+
+test("keeps a zone-correlated movement unresolved when no instance history matches", () => {
+  const state = applyDomSnapshot(createDuelState(), { field: [slot("game-field-player-monster1", "31061682")], hands: emptyHands() });
+  const correlation = { correlated: [{ cardCode: "31061682", movement: { line: 9 }, observedSlots: [
+    { id: "game-field-player-monster4", direction: "from" },
+    { id: "game-field-player-banished", direction: "to" }
+  ] }], unresolvedEvents: [] };
+  const result = appendCorrelationEvidence(state, correlation);
+  assert.equal(result.eventEvidence.domEventCorrelations[0].instanceId, null);
+  assert.equal(result.eventEvidence.unresolvedCorrelations[0].reason, "no_instance_transition_matches_observed_slots");
+});
