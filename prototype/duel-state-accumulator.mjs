@@ -136,7 +136,7 @@ export function applyDomSnapshot(previousState, snapshot, observedAt = null) {
       column: null,
       occupied: zone.occupied === true,
       card: (() => {
-        const observation = cardObservation({ occupied: zone.occupied === true, cardCode: zone.cardCode, identityKnown: zone.identityKnown, visualBack: zone.visualBack });
+        const observation = cardObservation({ occupied: zone.occupied === true, cardCode: zone.cardCode, identityKnown: zone.identityKnown, visualBack: zone.visualBack, presentation: zone.presentation });
         if (!observation) return null;
         let instanceId = assigned.get(zone.id);
         if (!instanceId) {
