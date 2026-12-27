@@ -30,7 +30,7 @@ test("enforces add/start/process/await/respond/end lifecycle", () => {
   ]);
   const session = createOcgcoreSessionAdapter(bridge);
   session.addCard({ code: 123, team: 0 });
-  assert.throws(() => session.process(), /started/);
+  assert.throws(() => session.process(), /must be running/);
   session.start();
   assert.throws(() => session.addCard({ code: 456 }), /before the duel starts/);
   const pending = session.process();
