@@ -131,7 +131,7 @@ export function applyDomSnapshot(previousState, snapshot, observedAt = null) {
     };
   }
   for (const instance of Object.values(state.cardInstances)) {
-    if (instance.currentLocation && !nextField[instance.currentLocation]?.occupied) instance.currentLocation = null;
+    if (instance.currentLocation && nextField[instance.currentLocation]?.card?.instanceId !== instance.instanceId) instance.currentLocation = null;
   }
 
   const nextHands = {};
