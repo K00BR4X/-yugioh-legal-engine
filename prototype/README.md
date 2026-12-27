@@ -215,3 +215,6 @@ The real WASM snapshot smoke now routes its deterministic synthetic pre-duel sta
 
 
 The canonical duel state now carries `duel.stage` (default `unknown`); only an explicitly established `pre_duel` stage can pass the importer. The importer also rejects non-null timeline fields, movement/LP history, and the actual keyed-object effect runtime counters/restrictions, not just array-shaped ledger entries.
+
+
+Every inventory card now also requires `identityKnown: true` and explicit `identityProvenance`. The importer rejects unknown, inferred, placeholder or fabricated passcodes, including for hidden zones; a card database lookup alone does not prove that a card is actually present in a player's hidden deck/hand.
