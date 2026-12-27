@@ -26,7 +26,7 @@ function extractMovement(raw) {
   const m = raw.match(/^\[([^\]]+)\]: (.+?) was (?:sent|added|banished|returned|Summoned|Set|activated) from (.+?)(?: to (.+?))?(?: \(chain \d+\))?$/);
   if (!m) return null;
   const [, actor, card, rawFrom, explicitTo] = m;
-  const from = rawFrom.replace(/^the\\s+/i, "");
+  const from = rawFrom.replace(/^the\s+/i, "");
   const verb = raw.match(/ was (sent|added|banished|returned|Summoned|Set|activated|chained) from /)?.[1] ?? null;
   const inferredDestinations = {
     banished: "Banishment",
