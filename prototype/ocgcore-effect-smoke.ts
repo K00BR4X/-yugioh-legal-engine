@@ -92,6 +92,7 @@ try {
   const messages: any[] = [];
   let activationSubmitted = false;
   let targetSubmitted = false;
+  let placementSubmitted = false;
   let destroyedTarget = false;
   let firstPlayer: number | null = null;
 
@@ -125,6 +126,17 @@ try {
       continue;
     }
 
+    if (activationSubmitted && !placementSubmitted && request.opcode === OcgMessageType.SELECT_PLACE) {
+      const slot = request.prompt.candidates.find((candidate: any) =>
+        candidate.controller === firstPlayer && candidate.location === OcgLocation.SZONE);
+      if (!slot) throw new Error("MST activation had no available Spell/Trap Zone for placement");
+      session.respondToPrompt(request, {
+        slots: [{ controller: slot.controller, location: slot.location, sequence: slot.sequence }],
+      });
+      placementSubmitted = true;
+      continue;
+    }
+
     if (activationSubmitted && !targetSubmitted && request.opcode === OcgMessageType.SELECT_CARD) {
       const index = request.prompt.candidates.findIndex((card: any) =>
         card.controller === firstPlayer && card.location === OcgLocation.SZONE);
@@ -155,6 +167,7 @@ try {
     targetCard: "Pot of Greed",
     firstPlayer,
     activationSubmitted,
+    placementSubmitted,
     targetSubmitted,
     targetObservedInGraveyard: destroyedTarget,
     messagesObserved: messages.length,
