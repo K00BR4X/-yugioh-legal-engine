@@ -27,7 +27,7 @@ function cardCodeFor(name, resolver) {
 function addTransition(map, code, direction, zone, slot = null) {
   if (!code) return;
   const key = String(code);
-  const entry = map.get(key) ?? { cardCode: key, from: [], to: [] };
+  const entry = map.get(key) ?? { cardCode: key, from: [], to: [], slots: [] };
   const normalized = normalizeZone(zone);
   if (normalized && !entry[direction].includes(normalized)) entry[direction].push(normalized);
   if (slot && !entry.slots.some(item => item.id === slot.id && item.direction === direction)) {
