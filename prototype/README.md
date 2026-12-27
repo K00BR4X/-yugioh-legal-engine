@@ -132,3 +132,10 @@ The typed selection decoder now also handles placement/disable-field masks, coun
 `ocgcore-response-encoder.mjs` encodes the response layouts verified against the pinned EDOPro core source. `session.respondToPrompt(request, choice)` binds a response to the exact prompt object from the current awaiting batch, rejects stale prompt references, encodes the choice, and sends it to the injected bridge. Supported response families include yes/no, options, positions, chains, idle/battle commands, card/tribute/sum selections, select/unselect, placement, counters and sorting. See [response encoder research](../docs/ocgcore-response-encoder.md). Tests: `node --test prototype/ocgcore-response-encoder.test.mjs prototype/ocgcore-session-adapter.test.mjs`.
 
 This is still a protocol/session harness. There is no compiled native/WASM core, no card database/script bundle, and no Dueling Nexus live-duel attachment.
+
+
+## Bounded OCGCore sequence explorer
+
+`ocgcore-sequence-explorer.mjs` builds a bounded response tree by branching only on decoded choices offered by the current core prompt. Its default enumerator exhausts yes/no, option, position, chain, idle-command and battle-command choices. Combinatorial prompts require a custom enumerator that explicitly declares whether its response set is exhaustive; heuristic subsets remain marked incomplete.
+
+Each branch requires a fresh independent session from `createSessionAtPath(path)`, which must replay the initial duel setup and all prior prompt responses. The module does not pretend OCGCore can clone or rewind a duel. It marks opaque/multiple prompts, replay failures, depth/node budgets and incomplete enumerations explicitly. It is a simulator response tree, not a strategic move generator, and `legalityCertified` remains false. See [bounded sequence explorer](../docs/ocgcore-sequence-explorer.md). Tests: `node --test prototype/ocgcore-sequence-explorer.test.mjs`.
