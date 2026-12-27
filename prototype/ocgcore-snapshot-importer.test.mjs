@@ -28,13 +28,13 @@ function completeFixture() {
   const cards = [];
   for (let team = 0; team < 2; team++) {
     for (let sequence = 0; sequence < 40; sequence++) {
-      cards.push({ team, code: 3000 + sequence, location: locations.DECK,
+      cards.push({ team, code: 3000 + sequence, identityKnown: true, identityProvenance: "test_fixture_known_identity", location: locations.DECK,
         sequence, position: positions.FACEDOWN_DEFENSE });
     }
   }
-  cards.push({ team: 0, code: 1001, location: locations.MZONE,
+  cards.push({ team: 0, code: 1001, identityKnown: true, identityProvenance: "test_fixture_known_identity", location: locations.MZONE,
     sequence: 0, position: positions.FACEUP_ATTACK });
-  cards.push({ team: 0, code: 2001, location: locations.HAND,
+  cards.push({ team: 0, code: 2001, identityKnown: true, identityProvenance: "test_fixture_known_identity", location: locations.HAND,
     sequence: 0, position: positions.FACEUP_ATTACK });
   return {
     state,
@@ -198,4 +198,17 @@ test("rejects runtime usage counters and persistent restrictions stored as keyed
   const codes = new Set(plan.blockers.map(item => item.code));
   assert.ok(codes.has("effect_usage_history_present"));
   assert.ok(codes.has("resolved_effect_history_present"));
+});
+
+
+test("rejects card codes without explicit identity evidence", () => {
+  const fixture = completeFixture();
+  fixture.inventory.cards[0].identityKnown = false;
+  fixture.inventory.cards[0].identityProvenance = "unknown";
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  assert.equal(plan.status, "blocked");
+  assert.ok(plan.blockers.some(item => item.code === "card_identity_not_evidenced"));
+  assert.equal(plan.cards.length, 0);
 });
