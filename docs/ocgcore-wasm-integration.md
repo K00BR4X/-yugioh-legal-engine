@@ -123,3 +123,19 @@ A fourth real-core smoke test verifies that `OCG_DuelNewCard` can construct a kn
 Observed CI result (run #141, commit `846adba096fd21aca23e820ec807eea589929a4a0523f1e0022ac9a1f40bb387`): both players retained the expected 40/1/1/1/1/1 counts across Deck/Hand/Monster Zone/Spell-Trap Zone/Graveyard/Banished.
 
 This is useful for a future snapshot adapter, but it is not a live mid-duel import. `OcgDuelOptions` only exposes starting LP, opening draw count and draw-per-turn settings; `OcgNewCardInfo` inserts cards before the duel starts. The inspected API does not expose setters for the current turn number/player, current phase, active chain, resolved continuous effects, once-per-turn usage counts or other historical state. The core then begins its own turn/phase flow. Any snapshot-derived simulation must therefore label those missing dimensions and must not claim exact legal-action parity for an arbitrary in-progress Dueling Nexus duel.
+
+
+## Fail-closed snapshot importer
+
+Implemented in `prototype/ocgcore-snapshot-importer.mjs`:
+- `buildOcgcoreSnapshotImportPlan(state, options)` converts a canonical accumulator plus an explicitly complete two-team card inventory into exact `OCG_DuelNewCard` records.
+- Requires every team to certify complete Deck, Hand, Monster Zone, Spell/Trap Zone, Extra Deck, Graveyard and banished inventories, plus a non-empty provenance string.
+- Requires exact card passcodes, OCGCore location/position constants, sequence numbers, controller/team, both starting LP values and explicit board-side mapping.
+- Cross-checks visible DOM monster/spell slots and known hand identities against the complete inventory.
+- Refuses unknown hand identities, unknown occupied-card identities, missing card positions, unsupported/shared slots, duplicate occupied slots, inventory/count mismatches, and unverified deck/pile completeness.
+- Requires explicit `duel.stage === "pre_duel"`, empty chain and no pending decision window. It rejects observed effect/chain history and persistent/usage state that the pre-start API cannot restore.
+- `initializeOcgcoreFromSnapshot(session, plan, {configuredStartingLifePoints})` adds cards and starts only a `ready` plan; on any blocker it adds zero cards and does not start. It also verifies the LP options match the plan.
+
+The existing live accumulator intentionally does not meet these requirements: it does not capture full Deck/Extra Deck/Graveyard/banished inventories, reliable battle positions, complete hand identities, starting LP baselines, or a proven pre-duel stage. Therefore its normal output is rejected with explicit blocker codes. This is the correct behavior; the importer does not turn missing information into fabricated cards or a falsely exact simulator state.
+
+The importer creates a **new pre-duel** core state only. It is not a live-duel attach, rewind, or arbitrary mid-duel restore. A future Nexus bridge must first supply a versioned, complete inventory and the missing state dimensions, or use a separately validated replay-from-start strategy.
