@@ -23,7 +23,7 @@ function emptyState() {
 }
 
 function extractMovement(raw) {
-  const m = raw.match(/^\[([^\]]+)\]: (.+?) was (?:sent|added|banished|returned|Summoned|Set|activated|chained) from (.+?)(?: to (.+?))?(?: \(chain \d+\))?$/);
+  const m = raw.match(/^\[([^\]]+)\]: (.+?) was (?:sent|added|banished|returned|Summoned|Set|activated) from (.+?)(?: to (.+?))?(?: \(chain \d+\))?$/);
   if (!m) return null;
   const [, actor, card, from, explicitTo] = m;
   const verb = raw.match(/ was (sent|added|banished|returned|Summoned|Set|activated|chained) from /)?.[1] ?? null;
@@ -35,7 +35,6 @@ function extractMovement(raw) {
     Summoned: "Monster Zone",
     Set: null,
     activated: "Spell & Trap Zone",
-    chained: null,
   })[verb];
   return {
     actor,
