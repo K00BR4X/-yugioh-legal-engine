@@ -15,7 +15,7 @@ with sqlite3.connect(database) as connection:
         """
         SELECT id, ot, alias, setcode, type, atk, def, level, race, attribute
         FROM datas
-        WHERE type = 17 AND (ot & 3) != 0
+        WHERE id > 0 AND type = 17 AND (ot & 3) != 0
         ORDER BY id
         LIMIT 40
         """
