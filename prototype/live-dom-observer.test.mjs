@@ -76,3 +76,36 @@ test("diffs consecutive snapshots and does not repeat persistent differences", (
   assert.deepEqual(changes.map(x => x.type), ["field", "hand"]);
   assert.equal(diffDuelingNexusSnapshots(after, after).length, 0);
 });
+
+
+test("preserves raw CSS orientation evidence without labeling battle position", () => {
+  const image = {
+    kind: "image",
+    style: { transform: "rotate(180deg)" },
+    className: "card-image-element",
+    getAttribute(name) {
+      if (name === "src") return "https://ygopro.online/assets/card-images/common/71413901.jpg";
+      if (name === "style") return "transform: rotate(180deg)";
+      return null;
+    },
+  };
+  const card = {
+    kind: "card",
+    className: "game-field-card",
+    style: { transform: "rotate(90deg)" },
+    getAttribute(name) {
+      if (name === "style") return "transform: rotate(90deg)";
+      return null;
+    },
+    querySelector(selector) { return selector.includes("card-image-element") ? image : null; },
+  };
+  const zone = fakeNode({ id: "game-field-opponent-monster3", children: [card] });
+  const snapshot = readDuelingNexusSnapshot({
+    querySelectorAll: () => [zone],
+    getElementById: () => null,
+  });
+  const observed = snapshot.field[0].presentation;
+  assert.equal(observed.cardTransform, "rotate(90deg)");
+  assert.equal(observed.imageTransform, "rotate(180deg)");
+  assert.equal(snapshot.field[0].battlePosition, undefined);
+});
