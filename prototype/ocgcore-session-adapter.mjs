@@ -71,6 +71,11 @@ export function createOcgcoreSessionAdapter(bridge) {
       if (!lastBatch || !lastBatch.selectionRequests.includes(request)) {
         throw new Error("Prompt does not belong to the current awaiting batch");
       }
+      if (typeof bridge.respondToPrompt === "function") {
+        const result = invoke("respondToPrompt", () => bridge.respondToPrompt(request, choice));
+        lifecycle = "running";
+        return result;
+      }
       const response = encodeOcgcoreSelectionResponse(request, choice);
       return this.respond(response);
     },
