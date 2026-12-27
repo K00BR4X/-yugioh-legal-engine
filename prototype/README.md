@@ -209,3 +209,6 @@ A fourth real-core smoke confirms that a known board snapshot can be preloaded b
 `initializeOcgcoreFromSnapshot(session, plan, {configuredStartingLifePoints})` refuses blocked plans before adding any card or starting the core. The normal live accumulator is currently expected to be blocked because it does not yet know full pile/deck contents, reliable battle positions, starting LP baselines or a pre-duel stage. This is intentional: no fake card identities or partial "successful" imports. See [importer boundary and blocker semantics](../docs/ocgcore-wasm-integration.md).
 
 Tests: `node --test prototype/ocgcore-snapshot-importer.test.mjs`.
+
+
+The real WASM snapshot smoke now routes its deterministic synthetic pre-duel state through `buildOcgcoreSnapshotImportPlan` and `initializeOcgcoreFromSnapshot`; it no longer manually reimplements the card insertion loop. The importer validates inventory provenance, both teams' complete zones, known identities, exact hand contents, observed field slots/positions, LP and empty pre-duel history before calling the real core. Main Deck size defaults to the configurable 40–60 range. Failed insertion destroys the partial handle. See [the real integration result and limitations](../docs/ocgcore-wasm-integration.md).
