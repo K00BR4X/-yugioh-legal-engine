@@ -89,3 +89,19 @@ test("requires a newly configured running session", async () => {
   });
   await assert.rejects(factory([]), /must start the duel/);
 });
+
+
+test("enforces maxReplaySteps before allocating a branch", async () => {
+  let created = 0;
+  const factory = createOcgcoreReplayFactory({
+    createBridge: () => {
+      created++;
+      return { addCard() {}, start() {}, process() {}, respond() {}, destroy() {} };
+    },
+    configure: session => session.start(),
+    maxReplaySteps: 1,
+  });
+  const step = { request: { decoded: true }, choice: { value: true } };
+  await assert.rejects(factory([step, step]), /exceeds maxReplaySteps 1/);
+  assert.equal(created, 0);
+});
