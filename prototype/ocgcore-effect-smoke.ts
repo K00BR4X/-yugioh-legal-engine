@@ -20,12 +20,12 @@ const cardByCode = new Map(allCards.map((card: any) => [
   { ...card, race: BigInt(card.race) },
 ]));
 
-function readScript(name: string): string {
-  const normalized = name.replaceAll("\\", "/").replace(/^\/+/, "");
+function readScript(name: string): string | null {
+  const normalized = name.replaceAll("\\\\", "/").replace(/^\\/+/, "");
   if (normalized.split("/").includes("..")) throw new Error(`Unsafe Lua script path: ${name}`);
   const candidates = normalized.includes("/")
     ? [`${scriptRoot}/${normalized}`]
-    : /^c\d+\.lua$/.test(normalized)
+    : /^c\\d+\\.lua$/.test(normalized)
       ? [`${scriptRoot}/official/${normalized}`, `${scriptRoot}/unofficial/${normalized}`]
       : normalized === "proc_unofficial.lua"
         ? [`${scriptRoot}/unofficial/${normalized}`]
@@ -37,7 +37,12 @@ function readScript(name: string): string {
       if (!(error instanceof Deno.errors.NotFound)) throw error;
     }
   }
-  throw new Error(`Missing CardScripts file: ${name}`);
+  return null;
+}
+function requireScript(name: string): string {
+  const script = readScript(name);
+  if (script === null) throw new Error(`Required CardScripts file is missing: ${name}`);
+  return script;
 }
 
 const core = await createCore({
