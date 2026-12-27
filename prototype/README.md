@@ -228,3 +228,6 @@ Import planning also requires at least one normalized DOM field snapshot and bot
 `duel-state-readiness.mjs` exposes `buildDuelStateReadinessReport(state)` for the current live accumulator. It distinguishes a missing DOM zone node from an observed empty slot, lists unidentified occupied cards and opponent-hand cards, and reports missing battle positions, LP, timeline, chain/window, and complete pile inventory. It is deliberately diagnostic-only: even a report with no detected blockers would still return `importable: false`, because the live observer does not establish a complete pre-duel inventory or restorable effect history. It never assigns identities to hidden cards or treats a rendered Deck/Graveyard container as a complete card list.
 
 Tests: `node --test prototype/duel-state-readiness.test.mjs`.
+
+
+The live DOM observer now also preserves the card wrapper/image CSS class, inline style and transform as raw presentation evidence. The accumulator retains this metadata per occupied slot. These values are intentionally **not** translated into face-up/face-down or Attack/Defense position: board-side rendering (for example, a 180-degree opponent-side rotation) can be confused with game position. A later rules-aware normalizer must establish the mapping from observed DN markup before the importer can accept battle positions.
