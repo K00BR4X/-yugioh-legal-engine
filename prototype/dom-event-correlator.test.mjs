@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { correlateDomWithEventLog } from "./dom-event-correlator.mjs";
+
+const domEvent = {
+  changes: [
+    {
+      type: "field",
+      before: { zone: "Monster Zone", cardCode: "31061682" },
+      after: { zone: "Monster Zone", cardCode: null },
+    },
+    {
+      type: "field",
+      before: { zone: "Banishment", cardCode: null },
+      after: { zone: "Banishment", cardCode: "31061682" },
+    },
+  ],
+};
+
+test("correlates same visible passcode and matching source/destination zones", () => {
+  const movements = [{
+    card: "Kozmo Farmgirl",
+    from: "Monster Zone",
+    to: "Banishment",
+    line: 12,
+  }];
+  const result = correlateDomWithEventLog(domEvent, movements, {
+    "Kozmo Farmgirl": "31061682",
+  });
+
+  assert.equal(result.correlated.length, 1);
+  assert.equal(result.correlated[0].relation, "identity_and_zone_transition_match");
+  assert.equal(result.correlated[0].causalCertainty, "not_established");
+  assert.equal(result.unmatchedDom.length, 0);
+});
+
+test("does not choose between multiple matching Event Log movements", () => {
+  const movements = [
+    { card: "Kozmo Farmgirl", from: "Monster Zone", to: "Banishment", line: 12 },
+    { card: "Kozmo Farmgirl", from: "Monster Zone", to: "Banishment", line: 18 },
+  ];
+  const result = correlateDomWithEventLog(domEvent, movements, {
+    "Kozmo Farmgirl": "31061682",
+  });
+
+  assert.equal(result.correlated.length, 0);
+  assert.deepEqual(result.unresolvedEvents[0].candidateLines, [12, 18]);
+});
+
+test("does not infer identity when no trusted passcode mapping exists", () => {
+  const result = correlateDomWithEventLog(domEvent, [
+    { card: "Unknown card", from: "Monster Zone", to: "Banishment", line: 12 },
+  ], {});
+
+  assert.equal(result.correlated.length, 0);
+  assert.equal(result.unmatchedDom.length, 1);
+});
