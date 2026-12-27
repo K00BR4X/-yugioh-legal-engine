@@ -70,14 +70,14 @@ let nextStatus: string | null = null;
 const bridge = bridgeFactory();
 const realSession = createOcgcoreSessionAdapter(bridge);
 try {
-  for (const card of cards) {
+  for (const [sequence, card] of cards.entries()) {
     realSession.addCard({
       team: 0, duelist: 0, code: card.code, controller: 0,
-      location: OcgLocation.DECK, sequence: cards.indexOf(card), position: OcgPosition.FACEDOWN_DEFENSE,
+      location: OcgLocation.DECK, sequence, position: OcgPosition.FACEDOWN_DEFENSE,
     });
     realSession.addCard({
       team: 1, duelist: 0, code: card.code, controller: 1,
-      location: OcgLocation.DECK, sequence: 0, position: OcgPosition.FACEDOWN_DEFENSE,
+      location: OcgLocation.DECK, sequence, position: OcgPosition.FACEDOWN_DEFENSE,
     });
   }
 
