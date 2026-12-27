@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { createOcgcoreSessionAdapter } from "./ocgcore-session-adapter.mjs";
 import { OCG_DUEL_STATUS, OCG_MESSAGE } from "./ocgcore-protocol.mjs";
 
-function frame(opcode) {
-  const bytes = Uint8Array.from([opcode]);
-  const out = new Uint8Array(5);
-  new DataView(out.buffer).setUint32(0, 1, true);
-  out[4] = opcode;
+function frame(opcode, payload = new Uint8Array()) {
+  const bytes = new Uint8Array(1 + payload.length);
+  bytes[0] = opcode;
+  bytes.set(payload, 1);
+  const out = new Uint8Array(4 + bytes.length);
+  new DataView(out.buffer).setUint32(0, bytes.length, true);
+  out.set(bytes, 4);
   return out;
 }
 function mockBridge(batches = []) {
@@ -69,4 +71,32 @@ test("allows only one destruction and blocks calls after destroy", () => {
 
 test("requires the documented bridge surface", () => {
   assert.throws(() => createOcgcoreSessionAdapter({}), /addCard/);
+});
+
+test("responds to the exact current typed prompt and rejects stale prompt references",()=>{
+ const payload=Uint8Array.from([0, 42,0,0,0,0,0,0,0]);
+ const bridge=mockBridge([{status:OCG_DUEL_STATUS.AWAITING,messageBuffer:frame(OCG_MESSAGE.SELECT_YESNO,payload)}]);
+ const session=createOcgcoreSessionAdapter(bridge);
+ session.start();
+ const batch=session.process();
+ const prompt=batch.selectionRequests[0];
+ assert.equal(prompt.decoded,true);
+ assert.equal(session.respondToPrompt(prompt,{value:true}),undefined);
+ assert.deepEqual(bridge.calls.find(c=>c[0]==="respond")[1],[1,0,0,0]);
+ assert.throws(()=>session.respondToPrompt(prompt,{value:false}),/only while the core is awaiting/);
+});
+
+test("does not accept a prompt from an earlier awaiting batch",()=>{
+ const payload=Uint8Array.from([0, 42,0,0,0,0,0,0,0]);
+ const bridge=mockBridge([
+  {status:OCG_DUEL_STATUS.AWAITING,messageBuffer:frame(OCG_MESSAGE.SELECT_YESNO,payload)},
+  {status:OCG_DUEL_STATUS.AWAITING,messageBuffer:frame(OCG_MESSAGE.SELECT_YESNO,payload)},
+ ]);
+ const session=createOcgcoreSessionAdapter(bridge);
+ session.start();
+ const first=session.process().selectionRequests[0];
+ session.respondToPrompt(first,{value:false});
+ const second=session.process().selectionRequests[0];
+ assert.notEqual(first,second);
+ assert.throws(()=>session.respondToPrompt(first,{value:true}),/current awaiting batch/);
 });
