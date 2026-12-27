@@ -1,3 +1,5 @@
+import { createEffectRuntimeState, applyEffectRuntimeEvent } from "./effect-runtime.mjs";
+
 /**
  * Conservative accumulator for observed Dueling Nexus board snapshots.
  *
@@ -42,6 +44,7 @@ export function createDuelState() {
       player: { count: 0, knownCardCodes: [], unknownCount: 0 },
       opponent: { count: 0, knownCardCodes: [], unknownCount: 0 },
     },
+    effectRuntime: createEffectRuntimeState(),
     effectLedger: {
       activations: [],
       chainObservations: [],
@@ -275,5 +278,14 @@ export function appendCorrelationEvidence(previousState, correlationResult) {
     }
   }
   state.eventEvidence.unresolvedCorrelations.push(...correlationResult.unresolvedEvents);
+  return state;
+}
+
+
+/** Apply one normalized rules-adapter lifecycle event to the canonical duel state. */
+export function appendEffectRuntimeEvent(previousState, event) {
+  if (!previousState) throw new TypeError("An accumulator state is required");
+  const state = clone(previousState);
+  state.effectRuntime = applyEffectRuntimeEvent(state.effectRuntime, event);
   return state;
 }
