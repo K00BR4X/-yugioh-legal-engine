@@ -200,3 +200,22 @@ test("keeps a zone-correlated movement unresolved when no instance history match
   assert.equal(result.eventEvidence.domEventCorrelations[0].instanceId, null);
   assert.equal(result.eventEvidence.unresolvedCorrelations[0].reason, "no_instance_transition_matches_observed_slots");
 });
+
+test("accumulates effect and chain observations without treating them as resolved effects", () => {
+  const reduction = reduceEventLog([
+    "[K0BR4X]: Bottomless Trap Hole was chained from the Spell & Trap Zone (chain 1)",
+    "Chain 1: Bottomless Trap Hole",
+    "Target: Kozmo Farmgirl",
+    "Negated: Some Effect (chain 1)"
+  ].join("\\n"));
+  const once = appendEventEvidence(createDuelState(), reduction);
+  const twice = appendEventEvidence(once, reduction);
+  assert.equal(twice.effectLedger.activations.length, 1);
+  assert.equal(twice.effectLedger.chainObservations.length, 2);
+  assert.equal(twice.effectLedger.targets.length, 1);
+  assert.equal(twice.effectLedger.negations.length, 1);
+  assert.equal(twice.effectLedger.persistentEffects.length, 0);
+  assert.equal(twice.effectLedger.restrictions.length, 0);
+  assert.equal(twice.effectLedger.usageCounts.length, 0);
+  assert.equal(twice.effectLedger.activations[0].resolution, "unknown");
+});
