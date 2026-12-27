@@ -112,7 +112,7 @@ export function decodeOcgcoreSelectionMessage(message) {
       const cancelable = r.u8() !== 0;
       const min = r.u32();
       const max = r.u32();
-      const n = count(r.u32(), "card candidate");
+      const n = countValue(r.u32(), "card candidate");
       const candidates = Array.from({ length: n }, () => {
         const card = readCardRef(r);
         if (message.opcode === OCG_MESSAGE.SELECT_TRIBUTE) card.releaseParam = r.u8();
@@ -140,8 +140,8 @@ export function decodeOcgcoreSelectionMessage(message) {
       const candidates = [];
       for (const group of slotGroups) {
         for (let bit = 0; bit < group.sequences.length; bit++) {
-          const maskBit = 1 << (group.shift + bit);
-          if ((group.bits & (1 << bit)) && !(forbiddenMask & maskBit)) {
+          const maskBit = 2 ** (group.shift + bit);
+          if ((group.bits & (1 << bit)) && (forbiddenMask & maskBit) === 0) {
             candidates.push({ controller: group.controller, location: group.location, sequence: group.sequences[bit], maskBit });
           }
         }
@@ -200,7 +200,7 @@ export function decodeOcgcoreSelectionMessage(message) {
     case OCG_MESSAGE.SELECT_IDLECMD: {
       const player = r.u8();
       const readGroup = (label, width = "u32") => {
-        const n = count(r.u32(), label);
+        const n = countValue(r.u32(), label);
         return Array.from({ length: n }, () => readActionCard(r, width));
       };
       const summon = readGroup("normal summon");
@@ -208,7 +208,7 @@ export function decodeOcgcoreSelectionMessage(message) {
       const reposition = readGroup("position change", "u8");
       const monsterSet = readGroup("monster set");
       const spellSet = readGroup("spell/trap set");
-      const activatableCount = count(r.u32(), "activatable effect");
+      const activatableCount = countValue(r.u32(), "activatable effect");
       const activatable = Array.from({ length: activatableCount }, () => readActivatable(r));
       const toBattlePhase = r.u8() !== 0;
       const toEndPhase = r.u8() !== 0;
@@ -223,9 +223,9 @@ export function decodeOcgcoreSelectionMessage(message) {
     }
     case OCG_MESSAGE.SELECT_BATTLECMD: {
       const player = r.u8();
-      const activatableCount = count(r.u32(), "battle activatable effect");
+      const activatableCount = countValue(r.u32(), "battle activatable effect");
       const activatable = Array.from({ length: activatableCount }, () => readActivatable(r));
-      const attackableCount = count(r.u32(), "attackable monster");
+      const attackableCount = countValue(r.u32(), "attackable monster");
       const attackable = Array.from({ length: attackableCount }, () => ({
         ...readActionCard(r, "u8"),
         directAttackable: r.u8() !== 0,
