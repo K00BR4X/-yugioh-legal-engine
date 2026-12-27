@@ -1,3 +1,5 @@
+import { decodeOcgcoreSelectionMessage } from "./ocgcore-selection-decoder.mjs";
+
 /**
  * Conservative decoder for the outer OCG_DuelGetMessage framing.
  *
@@ -103,7 +105,21 @@ export function normalizeOcgcoreBatch({ status, messageBuffer }) {
     throw new TypeError("Unknown OCG_DuelProcess status");
   }
   const messages = parseOcgcoreMessageBuffer(messageBuffer ?? new Uint8Array());
-  const selectionRequests = messages.filter(message => SELECTION_MESSAGES.has(message.opcode));
+  const selectionRequests = messages.filter(message => SELECTION_MESSAGES.has(message.opcode)).map(message => {
+    try {
+      return { messageIndex: message.index, ...decodeOcgcoreSelectionMessage(message) };
+    } catch (error) {
+      return {
+        messageIndex: message.index,
+        decoded: false,
+        opcode: message.opcode,
+        name: message.name,
+        reason: "malformed_selection_payload",
+        error: error instanceof Error ? error.message : String(error),
+        rawPayload: message.payload.slice(),
+      };
+    }
+  });
   return {
     engine: "ocgcore",
     status: status === OCG_DUEL_STATUS.END ? "ended" :
@@ -119,8 +135,10 @@ export function normalizeOcgcoreBatch({ status, messageBuffer }) {
     })),
     decisionWindow: status === OCG_DUEL_STATUS.AWAITING ? {
       status: "awaiting_response",
-      candidates: null,
-      completeness: selectionRequests.length ? "selection_payloads_opaque" : "awaiting_without_decoded_selection_request",
+      prompts: selectionRequests,
+      completeness: selectionRequests.length === 0 ? "awaiting_without_decoded_selection_request" :
+        selectionRequests.every(request => request.decoded) ? "selection_payloads_decoded" :
+          selectionRequests.some(request => request.decoded) ? "selection_payloads_partially_decoded" : "selection_payloads_opaque_or_malformed",
     } : { status: "not_waiting" },
     legalActions: null,
     legalityCertified: false,
