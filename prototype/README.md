@@ -74,3 +74,8 @@ A correlation is an identity-and-zone-transition match, **not proof of effect ca
 Run the accumulator tests with `node --test prototype/duel-state-accumulator.test.mjs`.
 
 The accumulator also accepts correlation output through `appendCorrelationEvidence(state, result)`. Matches and unresolved candidates are retained in `eventEvidence.domEventCorrelations` and `eventEvidence.unresolvedCorrelations`; they do **not** rewrite board occupancy. Correlation now preserves observed DOM slot IDs/side/index and distinguishes the Extra Monster Zone from the Extra Deck. Column coordinates remain deliberately unset pending a verified board-coordinate mapping.
+
+
+## Conservative physical card-instance tracking
+
+The accumulator assigns local `card-instance-N` identifiers to occupied field slots. It preserves an instance across consecutive snapshots in the same slot, including a face-down observation, and can refine an anonymous slot observation when a passcode becomes visible. A visible passcode change creates a new instance. A known card can transfer between slots only when the observed transition has exactly one outgoing and one incoming slot for that passcode. Duplicate-copy ambiguity and moved face-down cards do not inherit identity. These IDs are local observation identities, not simulator/network card IDs; opponent hand cards remain aggregate counts and never receive per-card IDs. Tests: `node --test prototype/duel-state-accumulator.test.mjs`.
