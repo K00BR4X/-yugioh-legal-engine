@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createOcgcoreWasmBridgeFactory, normalizeOcgcoreWasmMessage } from "./ocgcore-wasm-bridge.mjs";
+import { createOcgcoreWasmBridge, createOcgcoreWasmBridgeFactory, normalizeOcgcoreWasmMessage } from "./ocgcore-wasm-bridge.mjs";
 import { createOcgcoreSessionAdapter } from "./ocgcore-session-adapter.mjs";
 import { OCG_DUEL_STATUS, OCG_MESSAGE } from "./ocgcore-protocol.mjs";
 
@@ -54,10 +54,10 @@ test("WASM bridge creates isolated duel handles and sends typed responses", asyn
   const core = fakeCore(messages);
   const createBridge = createOcgcoreWasmBridgeFactory({
     core,
-    createDuelOptions: () => ({ flags: 0n, seed: [1n, 2n, 3n, 4n] }),
+    createDuelOptions: () => ({ flags: 0n, seed: [1n, 2n, 3n, 4n], cardReader: () => null, scriptReader: () => null }),
   });
   const first = createOcgcoreSessionAdapter(createBridge());
-  first.addCard({ code: 123, controller: 0, duelist: 0, location: 1, sequence: 0, position: 1 });
+  first.addCard({ code: 123, team: 0, controller: 0, duelist: 0, location: 1, sequence: 0, position: 1 });
   first.start();
   const batch = first.process();
   assert.equal(batch.status, "awaiting_response");
@@ -87,5 +87,18 @@ test("rejects stale typed prompts and unsupported SORT_CHAIN responses", () => {
   assert.equal(request.prompt.kind, "sort_chain");
   assert.throws(() => session.respondToPrompt(request, { order: [] }), /SORT_CHAIN response/);
   assert.equal(core.state.responses.length, 0);
+  session.destroy();
+});
+
+
+test("rejects asynchronous core handles and incomplete new-card records", () => {
+  const options = { flags: 0n, seed: [1n, 2n, 3n, 4n], cardReader: () => null, scriptReader: () => null };
+  assert.throws(() => createOcgcoreWasmBridge({
+    core: { createDuel: () => Promise.resolve({}) }, duelOptions: options,
+  }), /sync: true/);
+  const core = fakeCore([]);
+  const bridge = createOcgcoreWasmBridgeFactory({ core, createDuelOptions: () => options })();
+  const session = createOcgcoreSessionAdapter(bridge);
+  assert.throws(() => session.addCard({ code: 123, controller: 0, duelist: 0, location: 1, sequence: 0, position: 1 }), /requires integer team/);
   session.destroy();
 });
