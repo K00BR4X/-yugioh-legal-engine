@@ -2,7 +2,6 @@ import createCore, {
   OcgDuelMode,
   OcgLocation,
   OcgPosition,
-  OcgProcessResult,
   OcgMessageType,
 } from "jsr:@n1xx1/ocgcore-wasm@0.1.6";
 import { createOcgcoreWasmBridgeFactory } from "./ocgcore-wasm-bridge.mjs";
@@ -63,22 +62,18 @@ const bridgeFactory = createOcgcoreWasmBridgeFactory({
   core,
   createDuelOptions: () => duelOptions,
 });
-const session = createOcgcoreSessionAdapter(bridgeFactory());
-
 let outcome = "not_started";
 let firstPromptKind: string | null = null;
 let responseSent = false;
 let nextStatus: string | null = null;
 
+const bridge = bridgeFactory();
+const realSession = createOcgcoreSessionAdapter(bridge);
 try {
-  const handle = (session as any);
-  // The bridge owns the handle; the public adapter owns the lifecycle.
-  const bridge = bridgeFactory();
-  const realSession = createOcgcoreSessionAdapter(bridge);
   for (const card of cards) {
     realSession.addCard({
       team: 0, duelist: 0, code: card.code, controller: 0,
-      location: OcgLocation.DECK, sequence: 0, position: OcgPosition.FACEDOWN_DEFENSE,
+      location: OcgLocation.DECK, sequence: cards.indexOf(card), position: OcgPosition.FACEDOWN_DEFENSE,
     });
     realSession.addCard({
       team: 1, duelist: 0, code: card.code, controller: 1,
@@ -154,6 +149,5 @@ try {
   outcome = "failed";
   throw error;
 } finally {
-  // The first unused adapter above was never started and owns a separate handle.
-  session.destroy();
+  realSession.destroy();
 }
