@@ -19,35 +19,35 @@ function classify(line) {
   if (line.startsWith("Target: ")) return "target";
   if (line.startsWith("Negated: ")) return "negation";
   if (line.startsWith("Effect selected: ")) return "effect_choice";
-  if (/^Duel ended \\| Winner: /.test(line)) return "duel_ended";
-  if (/ lost \\d+ LP$/.test(line)) return "life_point_loss";
+  if (/^Duel ended \| Winner: /.test(line)) return "duel_ended";
+  if (/ lost \d+ LP$/.test(line)) return "life_point_loss";
   if (/ attacked .* directly$/.test(line)) return "direct_attack";
   if (/ was (?:chained|activated) from /.test(line)) return "activation_or_chain";
   if (/ was (?:Summoned|Set) from /.test(line)) return "summon_or_set";
   if (/ was (?:revealed|added|drawn|sent|banished|returned|destroyed|shuffled|changed|flipped) /.test(line)) return "card_or_zone_event";
   if (/ was sent from /.test(line)) return "zone_move";
-  if (/^\\[.*\\]: /.test(line)) return "player_event";
+  if (/^\[.*\]: /.test(line)) return "player_event";
   return "unknown";
 }
 
 function extractActor(line) {
-  const m = line.match(/^\\[([^\\]]+)\\]: /);
+  const m = line.match(/^\[([^\]]+)\]: /);
   if (m) return m[1];
   const attack = line.match(/^([^']+)'s /);
   if (attack) return attack[1];
-  const loss = line.match(/^\\[([^\\]]+)\\] lost /);
+  const loss = line.match(/^\[([^\]]+)\] lost /);
   return loss ? loss[1] : null;
 }
 
 function extractChainNumber(line) {
-  const m = line.match(/\\(chain (\\d+)\\)$/);
+  const m = line.match(/\(chain (\d+)\)$/);
   return m ? Number(m[1]) : null;
 }
 
 function extractCard(line) {
   const patterns = [
-    /^\\[[^\\]]+\\]: (.+?) was /,
-    /^Chain \\d+: (.+)$/,
+    /^\[[^\]]+\]: (.+?) was /,
+    /^Chain \d+: (.+)$/,
     /^Target: (.+)$/,
     /^Negated: (.+)$/,
     /^Effect selected: (.+)$/,
@@ -61,15 +61,15 @@ function extractCard(line) {
 }
 
 function parseTurn(line) {
-  const m = line.match(/^Turn (\\d+): \\[([^\\]]+)\\]$/);
+  const m = line.match(/^Turn (\d+): \[([^\]]+)\]$/);
   return m ? { number: Number(m[1]), player: m[2] } : null;
 }
 
 function parse(line, index) {
   const raw = line.trim();
   const turn = parseTurn(raw);
-  const damage = raw.match(/^\\[([^\\]]+)\\] lost (\\d+) LP$/);
-  const winner = raw.match(/^Duel ended \\| Winner: \\[([^\\]]+)\\]$/);
+  const damage = raw.match(/^\[([^\]]+)\] lost (\d+) LP$/);
+  const winner = raw.match(/^Duel ended \| Winner: \[([^\]]+)\]$/);
   return {
     index,
     raw,
@@ -88,5 +88,5 @@ function parse(line, index) {
 
 export function parseEventLog(input) {
   if (typeof input !== "string") throw new TypeError("Event Log must be a string");
-  return input.split(/\\r?\\n/).filter(line => line.trim().length > 0).map(parse);
+  return input.split(/\r?\n/).filter(line => line.trim().length > 0).map(parse);
 }
