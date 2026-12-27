@@ -23,6 +23,8 @@ The conservative observation reducer is in `event-state-reducer.mjs`; its focuse
 
 ## Live DOM observer prototype
 
+CI downloads the source archive through the GitHub API rather than using Git checkout. This repository uses a SHA-256 Git object format, which is incompatible with the current `actions/checkout` fetch path in GitHub-hosted runners.
+
 `live-dom-observer.mjs` is a passive adapter for the Dueling Nexus 3.0 DOM structure observed in Live Observation 001. It reads rendered field slots and hand contents, recognizes visible passcodes from card-image URLs, and preserves face-down cards as occupied with unknown identity.
 
 It debounces DOM mutations and diffs each stable snapshot against the immediately previous committed snapshot. This avoids repeatedly reporting persistent differences against the original baseline. It does not inspect hidden game state, infer card effects, or establish chain causality.
