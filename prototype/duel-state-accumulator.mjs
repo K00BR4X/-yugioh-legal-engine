@@ -26,6 +26,8 @@ export function createDuelState() {
     snapshotCount: 0,
     lastObservedAt: null,
     field: {},
+    cardInstances: {},
+    nextInstanceSequence: 1,
     hands: {
       player: { count: 0, knownCardCodes: [], unknownCount: 0 },
       opponent: { count: 0, knownCardCodes: [], unknownCount: 0 },
@@ -54,6 +56,48 @@ export function applyDomSnapshot(previousState, snapshot, observedAt = null) {
   }
   const state = clone(previousState ?? createDuelState());
   const nextField = {};
+  const previousField = state.field ?? {};
+  const occupiedNext = snapshot.field.filter(zone => zone?.id && zone.occupied === true);
+  const outgoingByCode = new Map();
+  const incomingByCode = new Map();
+  for (const [id, slot] of Object.entries(previousField)) {
+    const code = slot.card?.cardCode;
+    if (slot.occupied && code != null) {
+      const list = outgoingByCode.get(String(code)) ?? [];
+      const remains = occupiedNext.some(zone => zone.id === id && zone.cardCode != null && String(zone.cardCode) === String(code));
+      if (!remains) list.push(id);
+      outgoingByCode.set(String(code), list);
+    }
+  }
+  for (const zone of occupiedNext) {
+    if (zone.cardCode == null) continue;
+    const code = String(zone.cardCode);
+    const list = incomingByCode.get(code) ?? [];
+    const old = previousField[zone.id];
+    if (!old?.occupied || old.card?.cardCode == null || String(old.card.cardCode) !== code) list.push(zone.id);
+    incomingByCode.set(code, list);
+  }
+  const assigned = new Map();
+  const usedInstances = new Set();
+  for (const zone of occupiedNext) {
+    const old = previousField[zone.id];
+    if (!old?.occupied || !old.card?.instanceId) continue;
+    const oldCode = old.card.cardCode == null ? null : String(old.card.cardCode);
+    const newCode = zone.cardCode == null ? null : String(zone.cardCode);
+    if (oldCode === newCode || oldCode === null || newCode === null) {
+      assigned.set(zone.id, old.card.instanceId);
+      usedInstances.add(old.card.instanceId);
+    }
+  }
+  for (const [code, outgoing] of outgoingByCode) {
+    const incoming = incomingByCode.get(code) ?? [];
+    if (outgoing.length !== 1 || incoming.length !== 1) continue;
+    const oldSlot = previousField[outgoing[0]];
+    const target = incoming[0];
+    if (!oldSlot?.card?.instanceId || assigned.has(target) || usedInstances.has(oldSlot.card.instanceId)) continue;
+    assigned.set(target, oldSlot.card.instanceId);
+    usedInstances.add(oldSlot.card.instanceId);
+  }
 
   for (const zone of snapshot.field) {
     if (!zone?.id) continue;
@@ -66,15 +110,28 @@ export function applyDomSnapshot(previousState, snapshot, observedAt = null) {
       // convention for both board sides has not yet been verified.
       column: null,
       occupied: zone.occupied === true,
-      card: cardObservation({
-        occupied: zone.occupied === true,
-        cardCode: zone.cardCode,
-        identityKnown: zone.identityKnown,
-        visualBack: zone.visualBack,
-      }),
+      card: (() => {
+        const observation = cardObservation({ occupied: zone.occupied === true, cardCode: zone.cardCode, identityKnown: zone.identityKnown, visualBack: zone.visualBack });
+        if (!observation) return null;
+        let instanceId = assigned.get(zone.id);
+        if (!instanceId) {
+          instanceId = `card-instance-${state.nextInstanceSequence++}`;
+          state.cardInstances[instanceId] = { instanceId, firstSeenSnapshot: state.snapshotCount + 1, identityKey: observation.cardCode, identityCertainty: observation.identityKnown ? "visible_passcode" : "anonymous_slot_observation", history: [] };
+        }
+        observation.instanceId = instanceId;
+        const instance = state.cardInstances[instanceId];
+        if (observation.cardCode != null) { instance.identityKey = observation.cardCode; instance.identityCertainty = "visible_passcode"; }
+        instance.currentLocation = zone.id;
+        instance.lastSeenSnapshot = state.snapshotCount + 1;
+        instance.history.push({ snapshot: state.snapshotCount + 1, location: zone.id, cardCode: observation.cardCode });
+        return observation;
+      })(),
       stats: Array.isArray(zone.stats) ? [...zone.stats] : [],
       provenance: "dueling_nexus_rendered_dom",
     };
+  }
+  for (const instance of Object.values(state.cardInstances)) {
+    if (instance.currentLocation && !nextField[instance.currentLocation]?.occupied) instance.currentLocation = null;
   }
 
   const nextHands = {};
