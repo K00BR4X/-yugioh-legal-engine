@@ -89,3 +89,8 @@ The accumulator assigns local `card-instance-N` identifiers to occupied field sl
 ## Canonical duel timeline and explicit uncertainty
 
 The accumulator exposes a canonical duel header (turn, turn player, phase, winner, ruleset, chain and decision-window placeholders) and player ledgers. Explicit turn, turn player, phase and winner observations are merged from Event Log reductions. LP losses are retained with the exact player label from the log, without guessing which local side that label represents or inventing an initial LP total. Re-appending the same reduction does not duplicate movement, card-mention, anonymous-observation, ambiguity or LP-change evidence. Chain state and the current decision window remain explicitly unknown until chain/priority evidence is reconstructed; no links or legal responses are fabricated.
+
+
+## Observed effect and chain ledger
+
+The reducer and accumulator now retain explicit Event Log observations for activations/chaining, visible chain summaries, targets, negation markers and card state changes. These are evidence records, not a reconstructed Chain object: repeated chain numbers are not assigned a global chain identity, activation does not imply resolution, and a negation marker is not generalized into a resolved negation without a reliable link. Persistent effects, restrictions and once-per-turn usage counters remain empty until card-text/rules interpretation can establish their identity, scope, controller, reset condition and resolution status. The ledger is explicitly marked `observed_events_only`.
