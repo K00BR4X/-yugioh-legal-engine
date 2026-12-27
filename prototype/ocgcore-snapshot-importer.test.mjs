@@ -214,3 +214,16 @@ test("rejects card codes without explicit identity evidence", () => {
   assert.ok(plan.blockers.some(item => item.code === "card_identity_not_evidenced"));
   assert.equal(plan.cards.length, 0);
 });
+
+
+test("rejects plans without an observed field snapshot or both hand observations", () => {
+  const fixture = completeFixture();
+  fixture.state.snapshotCount = 0;
+  delete fixture.state.hands.opponent;
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  const codes = new Set(plan.blockers.map(item => item.code));
+  assert.ok(codes.has("dom_snapshot_missing"));
+  assert.ok(codes.has("hand_observation_missing"));
+});
