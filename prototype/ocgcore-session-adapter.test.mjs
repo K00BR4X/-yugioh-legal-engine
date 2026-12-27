@@ -81,7 +81,7 @@ test("responds to the exact current typed prompt and rejects stale prompt refere
  const batch=session.process();
  const prompt=batch.selectionRequests[0];
  assert.equal(prompt.decoded,true);
- assert.equal(session.respondToPrompt(prompt,{value:true}),undefined);
+ assert.equal(session.respondToPrompt(prompt,{value:true}),3);
  assert.deepEqual(bridge.calls.find(c=>c[0]==="respond")[1],[1,0,0,0]);
  assert.throws(()=>session.respondToPrompt(prompt,{value:false}),/only while the core is awaiting/);
 });
