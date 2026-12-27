@@ -24,7 +24,7 @@ function classify(line) {
   if (/ attacked .* directly$/.test(line)) return "direct_attack";
   if (/ was (?:chained|activated) from /.test(line)) return "activation_or_chain";
   if (/ was (?:Summoned|Set) from /.test(line)) return "summon_or_set";
-  if (/ was (?:revealed|added|drawn|sent|banished|returned|destroyed|shuffled|changed|flipped) /.test(line)) return "card_or_zone_event";
+  if (/ (?:has been drawn|was (?:revealed|added|drawn|sent|banished|returned|destroyed|shuffled|changed|flipped)) /.test(line)) return "card_or_zone_event";
   if (/ was sent from /.test(line)) return "zone_move";
   if (/^\[.*\]: /.test(line)) return "player_event";
   return "unknown";
