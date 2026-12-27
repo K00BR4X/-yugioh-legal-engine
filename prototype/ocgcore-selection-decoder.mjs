@@ -36,7 +36,9 @@ class Reader {
 }
 
 function countValue(value, label) {
-  if (value > 4096) throw new RangeError(`Unreasonable ${label} count: ${value}`);
+  if (!Number.isInteger(value) || value < 0 || value > 4096) {
+    throw new RangeError(`Invalid or unreasonable ${label} count: ${value}`);
+  }
   return value;
 }
 function readCardRef(reader) {
