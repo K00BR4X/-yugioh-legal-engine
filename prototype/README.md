@@ -84,3 +84,8 @@ The accumulator assigns local `card-instance-N` identifiers to occupied field sl
 ## Event Log to physical-instance reconciliation
 
 `appendCorrelationEvidence(state, result)` now attempts a second, stricter link after the DOM/Event Log correlator has matched card identity and both zone endpoints. It links the movement to a `card-instance-N` only when the instance history contains the exact observed source-slot to destination-slot transition for that passcode and exactly one instance matches. If either endpoint lacks a physical slot, the transition is absent, or multiple instances match, the correlation remains unlinked and an unresolved-evidence record is retained. This does not prove effect causality or chain resolution, and it does not rewrite the current board. The current DOM snapshot remains the authority for present occupancy.
+
+
+## Canonical duel timeline and explicit uncertainty
+
+The accumulator exposes a canonical duel header (turn, turn player, phase, winner, ruleset, chain and decision-window placeholders) and player ledgers. Explicit turn, turn player, phase and winner observations are merged from Event Log reductions. LP losses are retained with the exact player label from the log, without guessing which local side that label represents or inventing an initial LP total. Re-appending the same reduction does not duplicate movement, card-mention, anonymous-observation, ambiguity or LP-change evidence. Chain state and the current decision window remain explicitly unknown until chain/priority evidence is reconstructed; no links or legal responses are fabricated.
