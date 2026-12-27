@@ -57,3 +57,11 @@ test("encodes sort permutations and cancellation",()=>{
  assert.deepEqual([...encode(r,{cancel:true})],[255]);
  assert.throws(()=>encode(r,{order:[0,0,2]}),/permutation/);
 });
+
+test("encodes select/unselect response as a single combined-list index",()=>{
+ const r=req(OCG_MESSAGE.SELECT_UNSELECT_CARD,{kind:"select_unselect_card",finishable:true,cancelable:false,selectable:[{}],unselectable:[{},{}]});
+ const b=encode(r,{index:2}); const v=new DataView(b.buffer);
+ assert.equal(v.getInt32(0,true),1); assert.equal(v.getUint32(4,true),2);
+ assert.equal(i32(encode(r,{cancel:true})),-1);
+ assert.throws(()=>encode({...r,prompt:{...r.prompt,finishable:false}},{cancel:true}),/does not permit/);
+});
