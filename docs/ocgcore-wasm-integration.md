@@ -130,9 +130,9 @@ This is useful for a future snapshot adapter, but it is not a live mid-duel impo
 Implemented in `prototype/ocgcore-snapshot-importer.mjs`:
 - `buildOcgcoreSnapshotImportPlan(state, options)` converts a canonical accumulator plus an explicitly complete two-team card inventory into exact `OCG_DuelNewCard` records.
 - Requires every team to certify complete Deck, Hand, Monster Zone, Spell/Trap Zone, Extra Deck, Graveyard and banished inventories, plus a non-empty provenance string. Main Deck size is checked against the configurable 40–60 range (or an explicitly requested exact size).
-- Requires exact card passcodes, OCGCore location/position constants, sequence numbers, controller/team, both starting LP values and explicit board-side mapping.
+- Requires exact card passcodes with per-card identity evidence/provenance (unknown, inferred, placeholder or fabricated identities are rejected), OCGCore location/position constants, sequence numbers, controller/team, both starting LP values and explicit board-side mapping.
 - Cross-checks visible DOM monster/spell slots and known hand identities against the complete inventory.
-- Refuses unknown hand identities, unknown occupied-card identities, missing card positions, unsupported/shared slots, duplicate occupied slots, inventory/count mismatches, and unverified deck/pile completeness.
+- Refuses unknown hand identities, any card code without explicit identity evidence, unknown occupied-card identities, missing card positions, unsupported/shared slots, duplicate occupied slots, inventory/count mismatches, and unverified deck/pile completeness.
 - Requires explicit `duel.stage === "pre_duel"`, null turn/player/phase/winner, empty chain and no pending decision window. It rejects observed card-movement/LP history, effect activations, runtime usage-counter objects, persistent restrictions/effects and unresolved runtime uncertainty that the pre-start API cannot restore.
 - `initializeOcgcoreFromSnapshot(session, plan, {configuredStartingLifePoints})` adds cards and starts only a `ready` plan; on any blocker it adds zero cards and does not start. It also verifies the LP options match the plan and destroys the handle if insertion/start fails partway through.
 
