@@ -171,23 +171,39 @@ export function createOcgcoreWasmBridge({ core, duelOptions } = {}) {
   if (!core || typeof core.createDuel !== "function") throw new TypeError("Initialized OCGCore WASM core is required");
   if (!duelOptions || typeof duelOptions !== "object") throw new TypeError("Complete duelOptions are required");
   const handle = core.createDuel(duelOptions);
+  if (handle && typeof handle.then === "function") {
+    throw new TypeError("This bridge requires createCore({ sync: true }); asynchronous OCGCore handles are not supported");
+  }
   if (!handle) throw new Error("WASM OCGCore failed to create the duel");
+  if (typeof duelOptions.cardReader !== "function" || typeof duelOptions.scriptReader !== "function") {
+    throw new TypeError("WASM duelOptions must include cardReader() and scriptReader() callbacks");
+  }
   let lifecycle = "created";
   let lastRequests = [];
   return Object.freeze({
     addCard(card) {
       if (lifecycle !== "created") throw new Error("Cards can only be added before start");
-      return core.duelNewCard(handle, card);
+      const required = ["team", "duelist", "code", "controller", "location", "sequence", "position"];
+      for (const key of required) {
+        if (!Number.isInteger(card?.[key])) throw new TypeError(`WASM new-card info requires integer ${key}`);
+      }
+      if (card.team !== 0 && card.team !== 1) throw new RangeError("Card team must be 0 or 1");
+      if (card.controller !== 0 && card.controller !== 1) throw new RangeError("Card controller must be 0 or 1");
+      const result = core.duelNewCard(handle, card);
+      if (result && typeof result.then === "function") throw new TypeError("WASM bridge requires the synchronous OCGCore build");
+      return result;
     },
     start() {
       if (lifecycle !== "created") throw new Error("Duel can only be started once");
       const result = core.startDuel(handle);
+      if (result && typeof result.then === "function") throw new TypeError("WASM bridge requires the synchronous OCGCore build");
       lifecycle = "running";
       return result;
     },
     process() {
       if (lifecycle !== "running") throw new Error("WASM duel must be running before process()");
       const status = core.duelProcess(handle);
+      if (status && typeof status.then === "function") throw new TypeError("WASM bridge requires the synchronous OCGCore build");
       const typedMessages = core.duelGetMessage(handle);
       const messages = typedMessages.map(message => ({
         opcode: message.type, name: MESSAGE_NAME.get(message.type) ?? null, typed: message,
@@ -204,7 +220,9 @@ export function createOcgcoreWasmBridge({ core, duelOptions } = {}) {
       if (lifecycle !== "running") throw new Error("WASM response requires a running duel");
       if (!lastRequests.includes(request)) throw new Error("Prompt does not belong to the current WASM batch");
       const response = typedResponse(request, choice);
-      return core.duelSetResponse(handle, response);
+      const result = core.duelSetResponse(handle, response);
+      if (result && typeof result.then === "function") throw new TypeError("WASM bridge requires the synchronous OCGCore build");
+      return result;
     },
     queryField() {
       if (lifecycle === "created" || lifecycle === "destroyed") throw new Error("Field query unavailable in this lifecycle state");
