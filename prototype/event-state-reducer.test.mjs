@@ -68,3 +68,18 @@ test("reduces the full case study while preserving uncertainty", () => {
   assert.ok(state.anonymousObservations.length >= 5);
   assert.ok(state.ambiguities.length > 0);
 });
+
+test("records activation, chain, target and negation observations without inventing resolution", () => {
+  const { state } = reduceEventLog([
+    "[K0BR4X]: Bottomless Trap Hole was chained from the Spell & Trap Zone (chain 1)",
+    "Chain 1: Bottomless Trap Hole",
+    "Target: Kozmo Farmgirl",
+    "Negated: Some Effect (chain 1)"
+  ].join("\\n"));
+  assert.equal(state.effectObservations.activations.length, 1);
+  assert.equal(state.effectObservations.activations[0].resolution, "unknown");
+  assert.equal(state.effectObservations.chainObservations.length, 2);
+  assert.equal(state.effectObservations.chainObservations[0].chainIdentity, null);
+  assert.equal(state.effectObservations.targets.length, 1);
+  assert.equal(state.effectObservations.negations.length, 1);
+});
