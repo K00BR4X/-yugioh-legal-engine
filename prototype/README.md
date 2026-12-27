@@ -60,3 +60,15 @@ const result = correlateDomWithEventLog(domTransition, state.zoneMovements, {
 ```
 
 A correlation is an identity-and-zone-transition match, **not proof of effect causality, chain resolution, or exact timing**. Multiple candidate movements remain unresolved. Tests: `node --test prototype/dom-event-correlator.test.mjs`.
+
+## Conservative duel-state accumulator
+
+`duel-state-accumulator.mjs` combines successive normalized DOM snapshots into a current rendered-board view while keeping Event Log observations in a separate evidence ledger.
+
+- Field slots retain exact observed DOM IDs, board side, zone, and slot index.
+- Physical `column` remains `null` until the cross-side column convention is verified.
+- Face-down cards remain occupied with unknown identity; opponent hand backs never become card identities.
+- New DOM snapshots replace the current rendered board/hand view, while Event Log movements and card mentions remain evidence rather than being applied as current inventory.
+- Event Log movements are not applied to the board until a future correlation layer can establish a sufficiently reliable match.
+
+Run the accumulator tests with `node --test prototype/duel-state-accumulator.test.mjs`.
