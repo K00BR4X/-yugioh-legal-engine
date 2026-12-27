@@ -6,10 +6,11 @@ import { decodeOcgcoreSelectionMessage } from "./ocgcore-selection-decoder.mjs";
 function bytes(write) {
   const out = [];
   const u8 = n => out.push(n & 255);
+  const u16 = n => { u8(n); u8(n >>> 8); };
   const u32 = n => { for (let i=0;i<4;i++) u8(n >>> (8*i)); };
   const u64 = n => { let v=BigInt(n); for(let i=0;i<8;i++){u8(Number(v & 255n));v >>= 8n;} };
   const loc = (controller, location, sequence, position) => {u8(controller);u8(location);u32(sequence);u32(position);};
-  write({u8,u32,u64,loc});
+  write({u8,u16,u32,u64,loc});
   return Uint8Array.from(out);
 }
 const msg=(opcode,payload)=>({opcode,payload,name:"TEST"});
@@ -72,7 +73,7 @@ test("rejects malformed and truncated payloads rather than returning partial can
 
 test("preserves unimplemented selection types as opaque data", () => {
   const payload=Uint8Array.from([1,2,3]);
-  const result=decodeOcgcoreSelectionMessage(msg(OCG_MESSAGE.SELECT_PLACE,payload));
+  const result=decodeOcgcoreSelectionMessage(msg(250,payload));
   assert.equal(result.decoded,false);
   assert.deepEqual(result.rawPayload,payload);
 });
