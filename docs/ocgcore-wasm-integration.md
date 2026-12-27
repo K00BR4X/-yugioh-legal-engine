@@ -2,7 +2,7 @@
 
 ## Finding: a prebuilt EDOPro core WASM distribution exists
 
-The repository [n1xx1/ocgcore-wasm](https://github.com/n1xx1/ocgcore-wasm) builds ProjectIgnis/EDOPro's `edo9300/ygopro-core` for WebAssembly with Emscripten. Its published JSR package is `@n1xx1/ocgcore-wasm`; JSR documents browser, Node.js and Deno support. The GitHub repository's current `package.json` reports version `0.1.7`, while the JSR documentation page inspected during this research showed `0.1.6`. Pin an exact published version and integrity hash before adopting it; do not use a floating latest dependency.
+The repository [n1xx1/ocgcore-wasm](https://github.com/n1xx1/ocgcore-wasm) builds ProjectIgnis/EDOPro's `edo9300/ygopro-core` for WebAssembly with Emscripten. The real-core smoke job uses the npm distribution `ocgcore-wasm@0.1.7`, whose provenance points to wrapper source commit `70003ac4ffc55c32f4061d405a926a693ee2cc6a`. The JSR mirror is published at `@n1xx1/ocgcore-wasm@0.1.6`, but its `mod.ts` barrel omits the default `createCore` export documented by the upstream README; use the npm distribution for the current runner.
 
 This gives the project a more practical route than compiling C++ locally or writing a new Emscripten build immediately. It does **not** yet provide a drop-in implementation of this repository's injected binary bridge.
 
