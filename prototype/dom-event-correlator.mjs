@@ -48,22 +48,21 @@ function collectDomTransitions(domEvent) {
 
 /**
  * @param {object} domEvent Output from diff/observeDuelingNexus.
- * @param {Array<object>} eventLogEvents Parsed by parseEventLog.
+ * @param {Array<object>} eventLogMovements zoneMovements from reduceEventLog(input).
  * @param {object|function} cardCodeResolver Maps exact Event Log card names to passcodes.
  */
-export function correlateDomWithEventLog(domEvent, eventLogEvents, cardCodeResolver) {
+export function correlateDomWithEventLog(domEvent, eventLogMovements, cardCodeResolver) {
   const domTransitions = collectDomTransitions(domEvent);
   const correlated = [];
   const unmatchedDom = [];
   const unresolvedEvents = [];
 
   for (const transition of domTransitions) {
-    const candidates = (eventLogEvents ?? []).filter(event => {
-      if (!event.movement) return false;
-      const code = cardCodeFor(event.movement.card, cardCodeResolver);
+    const candidates = (eventLogMovements ?? []).filter(movement => {
+      const code = cardCodeFor(movement.card, cardCodeResolver);
       if (code !== transition.cardCode) return false;
-      const from = normalizeZone(event.movement.from);
-      const to = normalizeZone(event.movement.to);
+      const from = normalizeZone(movement.from);
+      const to = normalizeZone(movement.to);
       return (!from || transition.from.includes(from)) &&
         (!to || transition.to.includes(to)) &&
         Boolean(from || to);
@@ -72,7 +71,7 @@ export function correlateDomWithEventLog(domEvent, eventLogEvents, cardCodeResol
     if (candidates.length === 1) {
       correlated.push({
         cardCode: transition.cardCode,
-        event: candidates[0],
+        movement: candidates[0],
         dom: transition,
         relation: "identity_and_zone_transition_match",
         causalCertainty: "not_established",
@@ -80,7 +79,7 @@ export function correlateDomWithEventLog(domEvent, eventLogEvents, cardCodeResol
     } else if (candidates.length > 1) {
       unresolvedEvents.push({
         cardCode: transition.cardCode,
-        candidateEventIndexes: candidates.map(event => event.index),
+        candidateLines: candidates.map(movement => movement.line),
         reason: "multiple_event_log_movements_match",
       });
     } else {
