@@ -194,3 +194,6 @@ The smoke test is intentionally narrow: vanilla monsters only, Master Rule 5, an
 
 
 The same CI job now includes a second, effect-level smoke: Mystical Space Typhoon is activated from hand, the bridge answers the core's target-selection prompt, and the test verifies that the targeted face-down Pot of Greed is moved to the Graveyard by the real ProjectIgnis Lua script. This exercises a real effect script, not only duel startup and phase selection. See [effect smoke details](../docs/ocgcore-wasm-integration.md).
+
+
+A third real-core smoke now exercises the actual replay/branching stack: it starts a fresh duel for each branch, replays the exact prior prompt choices, verifies deterministic prompt signatures, and explores one layer of choices from the real idle-command prompt. This validates the sequence explorer against the WASM engine rather than only a fake bridge. The result remains explicitly uncertified for legality and Nexus parity.
