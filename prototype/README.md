@@ -191,3 +191,6 @@ The same initialized core may host multiple independent duel handles; each repla
 GitHub Actions now has a separate `ocgcore-wasm-smoke` job. It fetches pinned upstream revisions of the JSR WASM package, ProjectIgnis/BabelCDB and CardScripts, creates a deterministic 40-normal-monster fixture, initializes the real synchronous WASM core, starts a duel, submits one typed response and verifies the core advances without rejecting it. The downloads stay in the ephemeral CI runner; no external card database, Lua scripts or WASM binary are committed.
 
 The smoke test is intentionally narrow: vanilla monsters only, Master Rule 5, and no claim of Dueling Nexus parity. See [the integration research and pinned inputs](../docs/ocgcore-wasm-integration.md).
+
+
+The same CI job now includes a second, effect-level smoke: Mystical Space Typhoon is activated from hand, the bridge answers the core's target-selection prompt, and the test verifies that the targeted face-down Pot of Greed is moved to the Graveyard by the real ProjectIgnis Lua script. This exercises a real effect script, not only duel startup and phase selection. See [effect smoke details](../docs/ocgcore-wasm-integration.md).
