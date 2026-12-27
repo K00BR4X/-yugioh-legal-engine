@@ -35,6 +35,8 @@ export function createDuelState() {
       knownCardMentions: [],
       anonymousObservations: [],
       ambiguities: [],
+      domEventCorrelations: [],
+      unresolvedCorrelations: [],
     },
     provenance: {
       field: "dueling_nexus_rendered_dom",
@@ -111,5 +113,22 @@ export function appendEventEvidence(previousState, reduction) {
   state.eventEvidence.knownCardMentions.push(...(evidence.knownCards ?? []));
   state.eventEvidence.anonymousObservations.push(...(evidence.anonymousObservations ?? []));
   state.eventEvidence.ambiguities.push(...(evidence.ambiguities ?? []));
+  return state;
+}
+
+/**
+ * Preserve DOM/Event Log matches as linked evidence. These matches do not
+ * rewrite current board slots: the current snapshot remains the authority for
+ * occupancy, and a correlation alone does not prove exact timing or causality.
+ */
+export function appendCorrelationEvidence(previousState, correlationResult) {
+  if (!previousState || !correlationResult ||
+      !Array.isArray(correlationResult.correlated) ||
+      !Array.isArray(correlationResult.unresolvedEvents)) {
+    throw new TypeError("An accumulator state and correlation result are required");
+  }
+  const state = clone(previousState);
+  state.eventEvidence.domEventCorrelations.push(...correlationResult.correlated);
+  state.eventEvidence.unresolvedCorrelations.push(...correlationResult.unresolvedEvents);
   return state;
 }
