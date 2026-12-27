@@ -163,7 +163,8 @@ test("accepts a legal 45-card Main Deck instead of assuming every deck has exact
   for (const team of [0, 1]) {
     for (let sequence = 40; sequence < 45; sequence++) {
       fixture.inventory.cards.push({
-        team, code: 5000 + sequence, location: locations.DECK,
+        team, code: 5000 + sequence, identityKnown: true,
+        identityProvenance: "test_fixture_known_identity", location: locations.DECK,
         sequence, position: positions.FACEDOWN_DEFENSE,
       });
     }
