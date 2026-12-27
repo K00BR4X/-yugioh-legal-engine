@@ -231,3 +231,14 @@ Tests: `node --test prototype/duel-state-readiness.test.mjs`.
 
 
 The live DOM observer now also preserves the card wrapper/image CSS class, inline style and transform as raw presentation evidence. The accumulator retains this metadata per occupied slot. These values are intentionally **not** translated into face-up/face-down or Attack/Defense position: board-side rendering (for example, a 180-degree opponent-side rotation) can be confused with game position. A later rules-aware normalizer must establish the mapping from observed DN markup before the importer can accept battle positions.
+
+
+## Integrated live duel monitor
+
+`duel-monitor.mjs` composes the passive DOM observer, canonical accumulator, Event Log reducer, optional trusted card-name/passcode resolver, DOM/Event Log correlator and readiness diagnostics. It applies the initial DOM snapshot immediately, accepts debounced DOM transitions, and exposes `ingestEventLog(text)`, `refresh()`, `getState()`, `getReadiness()` and `stop()`.
+
+The monitor is append-only for Event Log evidence: pass the complete currently available log text when it changes; repeated lines are deduplicated by the accumulator's event keys. A supplied card-code resolver is required before text card names can be matched to visible passcodes. Correlations remain evidence links with `causalCertainty: "not_established"`; they never rewrite current board occupancy or establish chain resolution.
+
+Raw card wrapper/image CSS class, style and transform evidence is retained in each canonical card observation. It is not interpreted as face-up/face-down or Attack/Defense until the Dueling Nexus presentation mapping is verified. The readiness report remains diagnostic-only and never certifies legality or live OCGCore importability.
+
+Tests: `node --test prototype/duel-monitor.test.mjs prototype/live-dom-observer.test.mjs prototype/duel-state-accumulator.test.mjs`.
