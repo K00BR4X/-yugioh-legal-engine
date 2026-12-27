@@ -24,7 +24,7 @@ El proyecto contempla los siguientes componentes:
 
 ## Integración
 
-La primera etapa contempla el uso de Game Logs de Dueling Nexus como fuente de información sobre el desarrollo de la partida.
+La primera etapa contempla el uso de Event Logs de Dueling Nexus como fuente de información sobre el desarrollo de la partida.
 
 La compatibilidad con motores de reglas existentes deberá investigarse y validarse antes de seleccionar una implementación.
 
