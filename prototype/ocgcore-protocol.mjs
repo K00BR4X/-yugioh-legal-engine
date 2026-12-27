@@ -125,14 +125,7 @@ export function normalizeOcgcoreBatch({ status, messageBuffer }) {
     status: status === OCG_DUEL_STATUS.END ? "ended" :
       status === OCG_DUEL_STATUS.AWAITING ? "awaiting_response" : "continuing",
     messages,
-    selectionRequests: selectionRequests.map(message => ({
-      messageIndex: message.index,
-      opcode: message.opcode,
-      name: message.name,
-      candidates: null,
-      payloadDecoded: false,
-      reason: "opcode_specific_payload_decoder_not_implemented",
-    })),
+    selectionRequests,
     decisionWindow: status === OCG_DUEL_STATUS.AWAITING ? {
       status: "awaiting_response",
       prompts: selectionRequests,
