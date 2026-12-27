@@ -102,3 +102,8 @@ The reducer and accumulator now retain explicit Event Log observations for activ
 
 
 The canonical accumulator now includes an `effectRuntime` state, and `appendEffectRuntimeEvent(state, event)` applies normalized lifecycle events without conflating them with raw Event Log observations. A restriction enters the active state only after a resolved effect is explicitly reported as applied, and expires only on its declared reset event. This interface is an integration seam for a future ocgcore adapter, not proof that Dueling Nexus currently supplies these lifecycle facts.
+
+
+## OCGCore binary protocol boundary
+
+`ocgcore-protocol.mjs` parses the outer length-prefixed binary message buffer returned by `OCG_DuelGetMessage`, names known opcodes, and preserves opaque payload bytes. Selection opcodes are exposed as pending prompts, but their candidates remain null until a matching version-specific payload decoder is implemented. The module never fabricates legal actions. Tests: `node --test prototype/ocgcore-protocol.test.mjs`. See [OCGCore adapter research](../docs/ocgcore-adapter-research.md).
