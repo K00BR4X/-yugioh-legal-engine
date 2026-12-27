@@ -200,3 +200,12 @@ A third real-core smoke now exercises the actual replay/branching stack: it star
 
 
 A fourth real-core smoke confirms that a known board snapshot can be preloaded before `startDuel` (deck, hand, monster zone, Spell/Trap zone, Graveyard, banished cards and starting LP). This is only a pre-start initialization path. OCGCore v11 does not expose setters for the live turn/phase/chain/effect-use history, so it cannot be attached to an arbitrary ongoing Dueling Nexus duel. See [the exact import boundary](../docs/ocgcore-wasm-integration.md).
+
+
+## Fail-closed OCGCore snapshot importer
+
+`ocgcore-snapshot-importer.mjs` builds a validated pre-duel import plan from the canonical accumulator and an explicitly complete, provenance-tagged inventory. It checks both players' zone completeness, card identities, positions, exact hand contents, deck sizes, visible DOM slots, LP, board-side mapping and the pre-duel/empty-chain boundary. Unknown identities remain unknown.
+
+`initializeOcgcoreFromSnapshot(session, plan, {configuredStartingLifePoints})` refuses blocked plans before adding any card or starting the core. The normal live accumulator is currently expected to be blocked because it does not yet know full pile/deck contents, reliable battle positions, starting LP baselines or a pre-duel stage. This is intentional: no fake card identities or partial "successful" imports. See [importer boundary and blocker semantics](../docs/ocgcore-wasm-integration.md).
+
+Tests: `node --test prototype/ocgcore-snapshot-importer.test.mjs`.
