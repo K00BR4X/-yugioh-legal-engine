@@ -75,7 +75,7 @@ test("records activation, chain, target and negation observations without invent
     "Chain 1: Bottomless Trap Hole",
     "Target: Kozmo Farmgirl",
     "Negated: Some Effect (chain 1)"
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(state.effectObservations.activations.length, 1);
   assert.equal(state.effectObservations.activations[0].resolution, "unknown");
   assert.equal(state.effectObservations.chainObservations.length, 2);
