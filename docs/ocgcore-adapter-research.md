@@ -76,3 +76,7 @@ EDOPro's own client documentation says its core fork has accumulated changes and
 - API implementation: https://github.com/edo9300/ygopro-core/blob/master/ocgapi.cpp
 - Upstream discussion with message-buffer parsing example: https://github.com/edo9300/ygopro-core/issues/169
 - EDOPro incompatibility statement: https://github.com/ProjectIgnis/EDOPro
+
+## Session lifecycle guard
+
+The prototype `ocgcore-session-adapter.mjs` wraps a future native/WASM bridge and enforces the C API lifecycle: cards may be added before start, processing is allowed only while running, a response is required after an AWAITING status, responses must be binary, and the session cannot be reused after END/destroy. It copies response bytes before handing them to the bridge. It is a lifecycle guard with a mocked test bridge, not a compiled ocgcore binding.
