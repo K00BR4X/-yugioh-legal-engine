@@ -144,3 +144,8 @@ Each branch requires a fresh independent session from `createSessionAtPath(path)
 ## OCGCore replay factory
 
 `ocgcore-replay-factory.mjs` implements `createSessionAtPath(path)` for the sequence explorer. It creates a fresh bridge/session per branch, calls a supplied `configure(session)` callback to establish the exact same initial duel, replays prior responses through the typed prompt adapter, and fails closed if a prompt signature differs. See [replay factory documentation](../docs/ocgcore-replay-factory.md). Tests: `node --test prototype/ocgcore-replay-factory.test.mjs`. A real native/WASM bridge and deterministic duel setup are still external requirements.
+
+
+## Prebuilt OCGCore WebAssembly research
+
+A prebuilt EDOPro core WASM distribution is available as `@n1xx1/ocgcore-wasm`. It exposes structured `OcgMessage` and `OcgResponse` objects, unlike the raw binary bridge contract currently used by this prototype. It therefore needs a separate typed bridge/normalizer; do not pass its messages through the binary protocol parser or its choices through the binary response encoder. The package still requires compatible card database and Lua scripts, and its EDOPro core is not proven compatible with Dueling Nexus. See [WASM integration research](../docs/ocgcore-wasm-integration.md). No WASM dependency or binary has been added to this repository yet.
