@@ -156,3 +156,33 @@ test("destroys the handle if a card insert fails midway", () => {
   assert.equal(inserted, 3);
   assert.equal(destroyed, true);
 });
+
+
+test("accepts a legal 45-card Main Deck instead of assuming every deck has exactly 40", () => {
+  const fixture = completeFixture();
+  for (const team of [0, 1]) {
+    for (let sequence = 40; sequence < 45; sequence++) {
+      fixture.inventory.cards.push({
+        team, code: 5000 + sequence, location: locations.DECK,
+        sequence, position: positions.FACEDOWN_DEFENSE,
+      });
+    }
+  }
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  assert.equal(plan.status, "ready", JSON.stringify(plan.blockers));
+  assert.equal(plan.cards.length, 92);
+});
+
+test("blocks an observed face-up card whose battle position was not captured", () => {
+  const fixture = completeFixture();
+  delete fixture.state.field["game-field-player-monster1"].position;
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  assert.equal(plan.status, "blocked");
+  assert.ok(plan.blockers.some(item =>
+    item.code === "observed_card_position_unknown" &&
+    item.slotId === "game-field-player-monster1"));
+});
