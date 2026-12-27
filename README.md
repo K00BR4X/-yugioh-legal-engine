@@ -41,3 +41,8 @@ La compatibilidad con motores de reglas existentes deberá investigarse y valida
 Fase inicial: definición de arquitectura, modelo de estado, especificación del razonamiento y caracterización empírica de las fuentes de eventos de Dueling Nexus.
 
 El parser textual está en fase de caracterización con muestras reales. El motor de legalidad y los componentes estratégicos todavía están pendientes de implementación.
+
+
+## Parser inicial del Event Log
+
+Se añadió un prototipo textual ejecutable y pruebas iniciales en [`prototype/`](prototype/README.md). Este parser clasifica líneas observables; todavía no reconstruye el estado completo ni valida la legalidad de jugadas.
