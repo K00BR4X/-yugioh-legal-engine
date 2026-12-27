@@ -76,3 +76,43 @@ test("preserves unimplemented selection types as opaque data", () => {
   assert.equal(result.decoded,false);
   assert.deepEqual(result.rawPayload,payload);
 });
+
+test("decodes placement mask into available physical zones without exposing forbidden slots", () => {
+  const payload=bytes(({u8,u32})=>{u8(0);u8(1);u32(1);});
+  const p=decodeOcgcoreSelectionMessage(msg(OCG_MESSAGE.SELECT_PLACE,payload)).prompt;
+  assert.equal(p.kind,"place_selection");
+  assert.equal(p.count,1);
+  assert.equal(p.candidates.some(slot=>slot.controller===0 && slot.location===4 && slot.sequence===0),false);
+  assert.equal(p.candidates.some(slot=>slot.controller===0 && slot.location===4 && slot.sequence===1),true);
+  assert.equal(p.candidates.some(slot=>slot.controller===1 && slot.location===4 && slot.sequence===0),true);
+});
+
+test("decodes counter allocation amounts and card capacities", () => {
+  const payload=bytes(({u8,u16,u32})=>{u8(1);u16(0x1001);u16(3);u32(1);u32(99);u8(0);u8(4);u8(2);u16(5);});
+  const p=decodeOcgcoreSelectionMessage(msg(OCG_MESSAGE.SELECT_COUNTER,payload)).prompt;
+  assert.equal(p.counterType,0x1001); assert.equal(p.count,3);
+  assert.equal(p.candidates[0].availableCounters,5);
+});
+
+test("decodes sum-selection mandatory and optional cards", () => {
+  const payload=bytes(({u8,u32,loc})=>{
+    u8(0);u8(0);u32(8);u32(1);u32(2);u32(1);u32(10);loc(0,4,0,1);u32(3);
+    u32(1);u32(20);loc(1,4,1,1);u32(5);
+  });
+  const p=decodeOcgcoreSelectionMessage(msg(OCG_MESSAGE.SELECT_SUM,payload)).prompt;
+  assert.equal(p.target,8); assert.equal(p.mustSelect[0].sumParam,3);
+  assert.equal(p.candidates[0].sumParam,5);
+});
+
+test("decodes select/unselect candidate groups and sort prompts", () => {
+  const payload=bytes(({u8,u32,loc})=>{
+    u8(0);u8(1);u8(0);u32(1);u32(2);u32(1);u32(30);loc(0,4,0,1);
+    u32(1);u32(31);loc(1,4,1,1);
+  });
+  const p=decodeOcgcoreSelectionMessage(msg(OCG_MESSAGE.SELECT_UNSELECT_CARD,payload)).prompt;
+  assert.equal(p.finishable,true); assert.equal(p.selectable[0].code,30);
+  assert.equal(p.unselectable[0].code,31);
+  const sorted=bytes(({u8,u32})=>{u8(1);u32(1);u32(42);u8(0);u32(4);u32(2);});
+  const s=decodeOcgcoreSelectionMessage(msg(OCG_MESSAGE.SORT_CHAIN,sorted)).prompt;
+  assert.equal(s.kind,"sort_chain"); assert.equal(s.cards[0].location,4);
+});
