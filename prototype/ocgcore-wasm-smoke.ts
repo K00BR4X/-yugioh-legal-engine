@@ -13,9 +13,11 @@ if (!cardDataPath || !scriptRoot) {
 }
 
 const cards = JSON.parse(Deno.readTextFileSync(cardDataPath));
-if (!Array.isArray(cards) || cards.length !== 40) {
-  throw new Error("Smoke fixture must contain exactly 40 card records");
+if (!Array.isArray(cards) || cards.length !== 42) {
+  throw new Error("Smoke fixture must contain 40 deck cards and 2 effect-fixture cards");
 }
+const deckCards = cards.filter((card: any) => card.fixtureRole === "deck");
+if (deckCards.length !== 40) throw new Error("Smoke fixture must contain exactly 40 normal monsters");
 const cardByCode = new Map(cards.map((card: any) => [
   card.code,
   { ...card, race: BigInt(card.race) },
@@ -70,7 +72,7 @@ let nextStatus: string | null = null;
 const bridge = bridgeFactory();
 const realSession = createOcgcoreSessionAdapter(bridge);
 try {
-  for (const [sequence, card] of cards.entries()) {
+  for (const [sequence, card] of deckCards.entries()) {
     realSession.addCard({
       team: 0, duelist: 0, code: card.code, controller: 0,
       location: OcgLocation.DECK, sequence, position: OcgPosition.FACEDOWN_DEFENSE,
@@ -138,7 +140,7 @@ try {
     outcome,
     coreVersion: `${coreMajor}.${coreMinor}`,
     wasmPackage: "ocgcore-wasm@0.1.7",
-    cardsLoaded: cards.length,
+    cardsLoaded: deckCards.length,
     firstPromptKind,
     responseSent,
     nextStatus,
