@@ -23,16 +23,16 @@ const cardByCode = new Map(cards.map((card: any) => [
   { ...card, race: BigInt(card.race) },
 ]));
 
-function readScript(name: string): string {
+function readScript(name: string): string | null {
   const normalized = name.replaceAll("\\", "/").replace(/^\/+/, "");
-  if (normalized.split("/").includes("..")) {
-    throw new Error(`Refusing unsafe Lua script path: ${name}`);
-  }
+  if (normalized.split("/").includes("..")) throw new Error("Unsafe Lua script path: " + name);
   const candidates = normalized.includes("/")
-    ? [`${scriptRoot}/${normalized}`]
+    ? [scriptRoot + "/" + normalized]
     : /^c\d+\.lua$/.test(normalized)
-      ? [`${scriptRoot}/official/${normalized}`, `${scriptRoot}/unofficial/${normalized}`]
-      : [`${scriptRoot}/${normalized}`];
+      ? [scriptRoot + "/official/" + normalized, scriptRoot + "/unofficial/" + normalized]
+      : normalized === "proc_unofficial.lua"
+        ? [scriptRoot + "/unofficial/" + normalized]
+        : [scriptRoot + "/" + normalized];
   for (const path of candidates) {
     try {
       return Deno.readTextFileSync(path);
@@ -40,7 +40,12 @@ function readScript(name: string): string {
       if (!(error instanceof Deno.errors.NotFound)) throw error;
     }
   }
-  throw new Error(`Missing required CardScripts file: ${name}`);
+  return null;
+}
+function requireScript(name: string): string {
+  const script = readScript(name);
+  if (script === null) throw new Error("Required CardScripts file is missing: " + name);
+  return script;
 }
 
 const core = await createCore({
@@ -72,6 +77,11 @@ let nextStatus: string | null = null;
 const bridge = bridgeFactory();
 const realSession = createOcgcoreSessionAdapter(bridge);
 try {
+  const duelHandle = bridge.handle;
+  for (const baseScript of ["constant.lua", "utility.lua"]) {
+    const loaded = core.loadScript(duelHandle, baseScript, requireScript(baseScript));
+    if (!loaded) throw new Error(`OCGCore rejected required base script: ${baseScript}`);
+  }
   for (const [sequence, card] of deckCards.entries()) {
     realSession.addCard({
       team: 0, duelist: 0, code: card.code, controller: 0,
@@ -81,12 +91,6 @@ try {
       team: 1, duelist: 0, code: card.code, controller: 1,
       location: OcgLocation.DECK, sequence, position: OcgPosition.FACEDOWN_DEFENSE,
     });
-  }
-
-  const duelHandle = bridge.handle;
-  for (const baseScript of ["constant.lua", "utility.lua"]) {
-    const loaded = core.loadScript(duelHandle, baseScript, readScript(baseScript));
-    if (!loaded) throw new Error(`OCGCore rejected required base script: ${baseScript}`);
   }
 
   realSession.start();
