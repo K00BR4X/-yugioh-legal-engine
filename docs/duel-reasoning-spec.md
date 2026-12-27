@@ -52,7 +52,37 @@ No se debe representar una carta rival boca abajo o una carta de mano no revelad
 
 Cuando sea conocido, registrar código/identidad, propietario, controlador, ubicación, posición, estado boca arriba/boca abajo, materiales, estadísticas relevantes, efectos aplicables, efectos usados y modificaciones temporales. Separar la identidad de la carta de su instancia física en el duelo: una misma carta puede cambiar de zona y estado varias veces.
 
-### 3.4 Restricciones y efectos
+### 3.4 Geometría del Campo y ubicación física
+
+La ubicación de una carta debe modelarse en dos niveles distintos:
+
+1. **Zona de reglas:** Mano, Deck, Extra Deck, Cementerio, Destierro, Zona de Monstruos Principal, Zona de Monstruos Extra, Zona de Magia y Trampas, Zona de Campo y otras zonas reconocidas por las reglas.
+2. **Casilla física del tablero:** la posición concreta que ocupa dentro de una zona, su columna y su relación espacial con otras casillas.
+
+Una carta en la Zona de Monstruos Principal no queda completamente localizada si no sabemos cuál de las cinco casillas ocupa. El modelo debe poder representar, como mínimo:
+
+- Lado del tablero/controlador.
+- Tipo de zona.
+- Índice de casilla dentro de esa zona (por ejemplo, Zona de Monstruos Principal 1–5 o Zona de Magia y Trampas 1–5).
+- Columna física del tablero, cuando corresponda.
+- Si está en una Zona de Monstruos Extra y cuál.
+- Posición de batalla (boca arriba/abajo, Ataque/Defensa).
+- Fuente y certeza de cada coordenada.
+
+Las columnas deben ser una coordenada espacial compartida del tablero, no un número local deducido únicamente del lado del jugador. El adaptador debe definir y probar una convención única de coordenadas para ambos lados, incluyendo cómo se reflejan las casillas desde la perspectiva de cada jugador.
+
+**Regla de incertidumbre:** conocer que una carta fue Invocada a una Zona de Monstruos no revela cuál casilla ocupó. Si el Event Log no informa el índice, se registra la zona con slotIndex desconocido y column desconocida. No elegir una casilla libre arbitrariamente ni derivarla de la secuencia del log.
+
+La geometría es necesaria para evaluar:
+- Flechas Link y las zonas a las que apuntan.
+- Efectos que afectan, niegan o bloquean una columna.
+- Restricciones que impiden utilizar determinadas Zonas de Monstruos o de Magia y Trampas.
+- Efectos que dependen de cartas adyacentes, alineadas o en zonas apuntadas.
+- Reglas de colocación y disponibilidad de Zonas de Monstruos Extra.
+
+Los efectos espaciales deben consultar una representación común del tablero. No se deben codificar como simples etiquetas textuales del tipo "carta en campo"; deben resolverse contra las coordenadas y la geometría de las zonas.
+
+### 3.5 Restricciones y efectos
 
 Mantener un registro de restricciones con fuente, condición de inicio y duración, acciones afectadas, alcance, condición de expiración y evidencia de que expiró. Indicar si la restricción está confirmada, derivada o pendiente de aclaración.
 
