@@ -100,13 +100,12 @@ export function parseOcgcoreMessageBuffer(input) {
   return messages;
 }
 
-export function normalizeOcgcoreBatch({ status, messageBuffer }) {
+export function normalizeOcgcoreBatch({ status, messageBuffer, messages: typedMessages = null, selectionRequests: typedSelectionRequests = null }) {
   if (![OCG_DUEL_STATUS.END, OCG_DUEL_STATUS.AWAITING, OCG_DUEL_STATUS.CONTINUE].includes(status)) {
     throw new TypeError("Unknown OCG_DuelProcess status");
   }
-  const typedMessages = Array.isArray(arguments[0]?.messages) ? arguments[0].messages : null;
-  if (typedMessages) {
-    const selectionRequests = Array.isArray(arguments[0].selectionRequests) ? arguments[0].selectionRequests : [];
+  if (Array.isArray(typedMessages)) {
+    const selectionRequests = Array.isArray(typedSelectionRequests) ? typedSelectionRequests : [];
     return {
       engine: "ocgcore",
       status: status === OCG_DUEL_STATUS.END ? "ended" :
