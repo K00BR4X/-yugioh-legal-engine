@@ -116,11 +116,13 @@ export function applyDomSnapshot(previousState, snapshot, observedAt = null) {
         let instanceId = assigned.get(zone.id);
         if (!instanceId) {
           instanceId = `card-instance-${state.nextInstanceSequence++}`;
-          state.cardInstances[instanceId] = { instanceId, firstSeenSnapshot: state.snapshotCount + 1, identityKey: observation.cardCode, identityCertainty: observation.identityKnown ? "visible_passcode" : "anonymous_slot_observation", history: [] };
+          state.cardInstances[instanceId] = { instanceId, firstSeenSnapshot: state.snapshotCount + 1, identityKey: observation.cardCode, identityCertainty: observation.identityKnown ? "visible_passcode" : "anonymous_slot_observation", history: [], transitions: [] };
         }
         observation.instanceId = instanceId;
         const instance = state.cardInstances[instanceId];
         if (observation.cardCode != null) { instance.identityKey = observation.cardCode; instance.identityCertainty = "visible_passcode"; }
+        const previousLocation = instance.currentLocation ?? null;
+        if (previousLocation && previousLocation !== zone.id) instance.transitions.push({ snapshot: state.snapshotCount + 1, from: previousLocation, to: zone.id, certainty: "unique_visible_passcode_transition" });
         instance.currentLocation = zone.id;
         instance.lastSeenSnapshot = state.snapshotCount + 1;
         instance.history.push({ snapshot: state.snapshotCount + 1, location: zone.id, cardCode: observation.cardCode });
@@ -131,7 +133,11 @@ export function applyDomSnapshot(previousState, snapshot, observedAt = null) {
     };
   }
   for (const instance of Object.values(state.cardInstances)) {
-    if (instance.currentLocation && nextField[instance.currentLocation]?.card?.instanceId !== instance.instanceId) instance.currentLocation = null;
+    if (instance.currentLocation && nextField[instance.currentLocation]?.card?.instanceId !== instance.instanceId) {
+      const from = instance.currentLocation;
+      instance.transitions.push({ snapshot: state.snapshotCount + 1, from, to: null, certainty: "observed_field_departure_destination_unknown" });
+      instance.currentLocation = null;
+    }
   }
 
   const nextHands = {};
