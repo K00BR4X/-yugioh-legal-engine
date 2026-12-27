@@ -106,14 +106,14 @@ The canonical accumulator now includes an `effectRuntime` state, and `appendEffe
 
 ## OCGCore binary protocol boundary
 
-`ocgcore-protocol.mjs` parses the outer length-prefixed binary message buffer returned by `OCG_DuelGetMessage`, names known opcodes, and preserves opaque payload bytes. Selection opcodes are exposed as pending prompts, but their candidates remain null until a matching version-specific payload decoder is implemented. The module never fabricates legal actions. Tests: `node --test prototype/ocgcore-protocol.test.mjs`. See [OCGCore adapter research](../docs/ocgcore-adapter-research.md).
+`ocgcore-protocol.mjs` parses the outer length-prefixed binary message buffer returned by `OCG_DuelGetMessage`, names known opcodes, and preserves opaque payload bytes. Selection opcodes are exposed as typed prompts when a version-pinned decoder exists; unsupported and malformed payloads remain opaque. The module never fabricates legal actions. Tests: `node --test prototype/ocgcore-protocol.test.mjs`. See [OCGCore adapter research](../docs/ocgcore-adapter-research.md).
 
 
 ## OCGCore binary protocol and session adapter
 
 - `ocgcore-protocol.mjs` validates the length-prefixed binary message envelope, maps known opcodes, and preserves unknown/opaque payloads.
 - `ocgcore-session-adapter.mjs` enforces the bridge lifecycle and only accepts binary responses after the engine reports AWAITING.
-- Selection prompts are recognized but their candidate payloads are not decoded yet. `legalActions` remains null; this prototype does not certify legality.
+- Version-pinned selection prompts are decoded, and supported responses can be encoded; `legalActions` remains null because prompts are simulator choices, not strategic recommendations.
 - These modules use an injected mockable bridge interface. No native or WASM ocgcore binary is included or compiled here.
 
 Tests: `node --test prototype/ocgcore-*.test.mjs`. Research and compatibility boundary: [OCGCore adapter research](../docs/ocgcore-adapter-research.md).
@@ -125,3 +125,10 @@ Tests: `node --test prototype/ocgcore-*.test.mjs`. Research and compatibility bo
 
 
 The typed selection decoder now also handles placement/disable-field masks, counter allocation, sum-selection mandatory/optional groups, select/unselect-card prompts, and card/chain sorting. The exact layouts are pinned to the EDOPro core source revision in `docs/ocgcore-selection-decoder.md`; unsupported messages remain opaque.
+
+
+## OCGCore response encoding and session loop
+
+`ocgcore-response-encoder.mjs` encodes the response layouts verified against the pinned EDOPro core source. `session.respondToPrompt(request, choice)` binds a response to the exact prompt object from the current awaiting batch, rejects stale prompt references, encodes the choice, and sends it to the injected bridge. Supported response families include yes/no, options, positions, chains, idle/battle commands, card/tribute/sum selections, select/unselect, placement, counters and sorting. See [response encoder research](../docs/ocgcore-response-encoder.md). Tests: `node --test prototype/ocgcore-response-encoder.test.mjs prototype/ocgcore-session-adapter.test.mjs`.
+
+This is still a protocol/session harness. There is no compiled native/WASM core, no card database/script bundle, and no Dueling Nexus live-duel attachment.
