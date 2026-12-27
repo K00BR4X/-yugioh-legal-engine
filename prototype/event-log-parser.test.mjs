@@ -27,8 +27,31 @@ test("extracts targets, negations, LP loss and winner", () => {
   const events = parseEventLog("Target: Mirrorjade the Iceblade Dragon\nNegated: Raigeki (chain 1)\n[K0BR4X] lost 2500 LP\nDuel ended | Winner: [Shiloh]");
   assert.equal(events[0].type, "target");
   assert.equal(events[1].type, "negation");
+  assert.equal(events[1].card, "Raigeki");
   assert.equal(events[2].amount, 2500);
   assert.equal(events[3].winner, "Shiloh");
+});
+
+test("recognizes aggregate draws without inventing card identities", () => {
+  const event = parseEventLog("[Shiloh]: 5 cards were drawn from the Deck")[0];
+  assert.equal(event.type, "draw_count");
+  assert.equal(event.count, 5);
+  assert.equal(event.card, null);
+});
+
+test("recognizes direct attacks and keeps attacker separate from target player", () => {
+  const event = parseEventLog("Shiloh's The Bystial Lubellion attacked K0BR4X directly")[0];
+  assert.equal(event.type, "direct_attack");
+  assert.equal(event.actor, "Shiloh");
+  assert.equal(event.card, "The Bystial Lubellion");
+  assert.equal(event.targetPlayer, "K0BR4X");
+});
+
+test("recognizes named draws and deck shuffles", () => {
+  const events = parseEventLog("[K0BR4X]: Ghost Ogre & Snow Rabbit has been drawn from the Deck\n[Shiloh]: Deck shuffled");
+  assert.equal(events[0].type, "card_drawn");
+  assert.equal(events[0].card, "Ghost Ogre & Snow Rabbit");
+  assert.equal(events[1].type, "deck_shuffle");
 });
 
 test("rejects non-text input", () => {
