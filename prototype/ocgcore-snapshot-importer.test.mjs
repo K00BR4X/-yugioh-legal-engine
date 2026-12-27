@@ -133,3 +133,26 @@ test("initializes all cards only after validation and matching duel options", ()
   assert.equal(calls.filter(call => call[0] === "addCard").length, 82);
   assert.deepEqual(calls.at(-1), ["start"]);
 });
+
+
+test("destroys the handle if a card insert fails midway", () => {
+  const fixture = completeFixture();
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  let inserted = 0;
+  let destroyed = false;
+  const session = {
+    addCard() {
+      inserted++;
+      if (inserted === 3) throw new Error("simulated core insert failure");
+    },
+    start() { throw new Error("must not start"); },
+    destroy() { destroyed = true; },
+  };
+  assert.throws(() => initializeOcgcoreFromSnapshot(session, plan, {
+    configuredStartingLifePoints: { 0: 8000, 1: 8000 },
+  }), /simulated core insert failure/);
+  assert.equal(inserted, 3);
+  assert.equal(destroyed, true);
+});
