@@ -117,3 +117,8 @@ The canonical accumulator now includes an `effectRuntime` state, and `appendEffe
 - These modules use an injected mockable bridge interface. No native or WASM ocgcore binary is included or compiled here.
 
 Tests: `node --test prototype/ocgcore-*.test.mjs`. Research and compatibility boundary: [OCGCore adapter research](../docs/ocgcore-adapter-research.md).
+
+
+## Typed OCGCore selection prompts
+
+`ocgcore-selection-decoder.mjs` decodes version-pinned layouts for yes/no, effect yes/no, options, positions, chains, card/tribute selections, idle commands and battle commands. `normalizeOcgcoreBatch()` now includes these typed prompts in `decisionWindow.prompts`, while malformed and not-yet-supported payloads remain explicitly undecoded. This still does not turn prompts into strategy recommendations; prompt candidates are only the core's current choices. Tests: `node --test prototype/ocgcore-selection-decoder.test.mjs prototype/ocgcore-protocol.test.mjs`.
