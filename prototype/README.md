@@ -99,3 +99,6 @@ The reducer and accumulator now retain explicit Event Log observations for activ
 ## Effect lifecycle runtime
 
 `effect-runtime.mjs` is a conservative lifecycle ledger for normalized events emitted by a future rules adapter. It tracks effect definitions, count-limit scope and consumption timing, activation attempts, activation/effect negation, resolution, applied persistent effects/restrictions, and explicit expiry events. It does not parse or execute Lua and does not certify action legality. See [effect runtime and EDOPro integration research](../docs/effect-runtime-and-edopro-integration.md). Tests: `node --test prototype/effect-runtime.test.mjs`.
+
+
+The canonical accumulator now includes an `effectRuntime` state, and `appendEffectRuntimeEvent(state, event)` applies normalized lifecycle events without conflating them with raw Event Log observations. A restriction enters the active state only after a resolved effect is explicitly reported as applied, and expires only on its declared reset event. This interface is an integration seam for a future ocgcore adapter, not proof that Dueling Nexus currently supplies these lifecycle facts.
