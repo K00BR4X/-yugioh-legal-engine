@@ -94,3 +94,8 @@ The accumulator exposes a canonical duel header (turn, turn player, phase, winne
 ## Observed effect and chain ledger
 
 The reducer and accumulator now retain explicit Event Log observations for activations/chaining, visible chain summaries, targets, negation markers and card state changes. These are evidence records, not a reconstructed Chain object: repeated chain numbers are not assigned a global chain identity, activation does not imply resolution, and a negation marker is not generalized into a resolved negation without a reliable link. Persistent effects, restrictions and once-per-turn usage counters remain empty until card-text/rules interpretation can establish their identity, scope, controller, reset condition and resolution status. The ledger is explicitly marked `observed_events_only`.
+
+
+## Effect lifecycle runtime
+
+`effect-runtime.mjs` is a conservative lifecycle ledger for normalized events emitted by a future rules adapter. It tracks effect definitions, count-limit scope and consumption timing, activation attempts, activation/effect negation, resolution, applied persistent effects/restrictions, and explicit expiry events. It does not parse or execute Lua and does not certify action legality. See [effect runtime and EDOPro integration research](../docs/effect-runtime-and-edopro-integration.md). Tests: `node --test prototype/effect-runtime.test.mjs`.
