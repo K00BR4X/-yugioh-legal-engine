@@ -2,7 +2,7 @@
 
 `prototype/ocgcore-replay-factory.mjs` implements the replay-factory contract used by the bounded sequence explorer.
 
-`createOcgcoreReplayFactory({ createBridge, configure, ...limits })` returns `createSessionAtPath(path)`. Each invocation creates a fresh bridge and session adapter, calls `configure(session)` to add the same initial cards/settings and start the duel, then replays each prior `{ request, choice }` pair.
+`createOcgcoreReplayFactory({ createBridge, configure, ...limits })` returns `createSessionAtPath(path)`. Each invocation first enforces `maxReplaySteps` against the number of recorded decisions, then creates a fresh bridge and session adapter, calls `configure(session)` to add the same initial cards/settings and start the duel, and replays each prior `{ request, choice }` pair. The limit is checked before allocating the branch.
 
 For every replay step it:
 1. processes the core until a prompt or terminal state, within a call budget;
