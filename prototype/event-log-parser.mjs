@@ -14,6 +14,8 @@ function classify(line) {
   if (phaseNames.has(line)) return "phase";
   if (/^\[[^\]]+\]: \d+ cards? were drawn from the Deck$/.test(line)) return "draw_count";
   if (/^\[[^\]]+\]: Deck shuffled$/.test(line)) return "deck_shuffle";
+  if (/^\[[^\]]+\]: A card was drawn from the Deck$/.test(line)) return "anonymous_draw";
+  if (/ has been changed to /.test(line)) return "card_state_change";
   if (line.startsWith("Chain ")) return "chain_summary";
   if (line.startsWith("Target: ")) return "target";
   if (line.startsWith("Negated: ")) return "negation";
@@ -45,6 +47,8 @@ function extractChainNumber(line) {
 
 function extractCard(line) {
   const drawn = line.match(/^\[[^\]]+\]: (.+?) has been drawn from the Deck$/);
+  const changed = line.match(/^(.+?) has been changed to /);
+  if (changed) return changed[1];
   if (drawn) return drawn[1];
   const tagged = line.match(/^\[[^\]]+\]: (.+?) was /);
   if (tagged) return tagged[1];
