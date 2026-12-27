@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildOcgcoreSnapshotImportPlan,
+  initializeOcgcoreFromSnapshot,
+} from "./ocgcore-snapshot-importer.mjs";
+import { createDuelState } from "./duel-state-accumulator.mjs";
+
+const locations = { DECK: 1, HAND: 2, MZONE: 4, SZONE: 8, GRAVE: 16, REMOVED: 32, EXTRA: 64 };
+const positions = { FACEUP_ATTACK: 1, FACEDOWN_ATTACK: 2, FACEUP_DEFENSE: 4, FACEDOWN_DEFENSE: 8 };
+
+function completeFixture() {
+  const state = createDuelState();
+  state.duel.stage = "pre_duel";
+  state.duel.chain.status = "none";
+  state.duel.decisionWindow.status = "none";
+  state.players.player.lifePoints = 8000;
+  state.players.opponent.lifePoints = 8000;
+  state.field = {
+    "game-field-player-monster1": {
+      id: "game-field-player-monster1", occupied: true, boardSide: "player",
+      zone: "Monster Zone", slotIndex: 1, position: positions.FACEUP_ATTACK,
+      card: { cardCode: "1001", identityKnown: true },
+    },
+  };
+  state.hands.player = { count: 1, knownCardCodes: ["2001"], unknownCount: 0 };
+  state.hands.opponent = { count: 0, knownCardCodes: [], unknownCount: 0 };
+  const cards = [];
+  for (let team = 0; team < 2; team++) {
+    for (let sequence = 0; sequence < 40; sequence++) {
+      cards.push({ team, code: 3000 + sequence, location: locations.DECK,
+        sequence, position: positions.FACEDOWN_DEFENSE });
+    }
+  }
+  cards.push({ team: 0, code: 1001, location: locations.MZONE,
+    sequence: 0, position: positions.FACEUP_ATTACK });
+  cards.push({ team: 0, code: 2001, location: locations.HAND,
+    sequence: 0, position: positions.FACEUP_ATTACK });
+  return {
+    state,
+    inventory: {
+      complete: true,
+      completeZones: {
+        "0": ["DECK", "HAND", "MZONE", "SZONE", "EXTRA", "GRAVE", "REMOVED"],
+        "1": ["DECK", "HAND", "MZONE", "SZONE", "EXTRA", "GRAVE", "REMOVED"],
+      },
+      cards,
+    },
+  };
+}
+
+test("blocks a normal live accumulator because its stage/history/inventory are incomplete", () => {
+  const state = createDuelState();
+  const plan = buildOcgcoreSnapshotImportPlan(state, { locations, positions });
+  assert.equal(plan.status, "blocked");
+  assert.equal(plan.cards.length, 0);
+  const codes = new Set(plan.blockers.map(item => item.code));
+  assert.ok(codes.has("complete_inventory_missing"));
+  assert.ok(codes.has("not_a_pre_duel_snapshot"));
+  assert.ok(codes.has("chain_state_not_empty"));
+  assert.ok(codes.has("decision_window_not_empty"));
+});
+
+test("builds a ready plan only from an explicitly complete, reconciled pre-duel inventory", () => {
+  const fixture = completeFixture();
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  assert.equal(plan.status, "ready", JSON.stringify(plan.blockers));
+  assert.equal(plan.cards.length, 82);
+  assert.equal(plan.completeness.hiddenIdentitiesInvented, false);
+  assert.equal(plan.completeness.historyRestored, false);
+  assert.deepEqual(plan.startingLifePoints, { 0: 8000, 1: 8000 });
+});
+
+test("rejects unknown identities and never invents a replacement card", () => {
+  const fixture = completeFixture();
+  fixture.state.hands.opponent = { count: 2, knownCardCodes: [], unknownCount: 2 };
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  assert.equal(plan.status, "blocked");
+  assert.ok(plan.blockers.some(item => item.code === "unknown_hand_cards" && item.side === "opponent"));
+  assert.equal(plan.cards.length, 0);
+});
+
+test("rejects incomplete effect/chain history and missing LP", () => {
+  const fixture = completeFixture();
+  fixture.state.duel.chain.status = "unknown";
+  fixture.state.players.opponent.lifePoints = null;
+  fixture.state.effectLedger.activations.push({ raw: "activation observed" });
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  const codes = new Set(plan.blockers.map(item => item.code));
+  assert.ok(codes.has("chain_state_not_empty"));
+  assert.ok(codes.has("starting_life_points_unknown"));
+  assert.ok(codes.has("effect_or_chain_history_present"));
+});
+
+test("does not add any cards or start the core when the plan is blocked", () => {
+  const calls = [];
+  const session = {
+    addCard: card => calls.push(["addCard", card]),
+    start: () => calls.push(["start"]),
+  };
+  const plan = { schemaVersion: 1, status: "blocked", cards: [], blockers: [{ code: "unknown" }] };
+  assert.throws(() => initializeOcgcoreFromSnapshot(session, plan, {
+    configuredStartingLifePoints: { 0: 8000, 1: 8000 },
+  }), /Refusing partial/);
+  assert.deepEqual(calls, []);
+});
+
+test("initializes all cards only after validation and matching duel options", () => {
+  const fixture = completeFixture();
+  const plan = buildOcgcoreSnapshotImportPlan(fixture.state, {
+    inventory: fixture.inventory, locations, positions,
+  });
+  const calls = [];
+  const session = {
+    addCard: card => calls.push(["addCard", card]),
+    start: () => calls.push(["start"]),
+  };
+  assert.throws(() => initializeOcgcoreFromSnapshot(session, plan, {
+    configuredStartingLifePoints: { 0: 8000, 1: 7000 },
+  }), /starting LP do not match/);
+  assert.deepEqual(calls, []);
+  const result = initializeOcgcoreFromSnapshot(session, plan, {
+    configuredStartingLifePoints: { 0: 8000, 1: 8000 },
+  });
+  assert.deepEqual(result, { status: "initialized", cardsAdded: 82, importMode: "pre_duel_only" });
+  assert.equal(calls.filter(call => call[0] === "addCard").length, 82);
+  assert.deepEqual(calls.at(-1), ["start"]);
+});
