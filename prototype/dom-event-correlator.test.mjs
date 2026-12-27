@@ -140,3 +140,29 @@ test("keeps Extra Monster Zone distinct from Extra Deck and records physical slo
     direction: "to",
   });
 });
+
+
+test("does not correlate when only one endpoint of the movement is observed", () => {
+  const partial = {
+    changes: [{
+      type: "field",
+      zone: "game-field-player-monster2",
+      before: { zone: "Monster Zone", boardSide: "player", slotIndex: 2, cardCode: null },
+      after: { zone: "Monster Zone", boardSide: "player", slotIndex: 2, cardCode: "31061682" },
+    }],
+  };
+  const result = correlateDomWithEventLog(partial, [
+    { card: "Kozmo Farmgirl", from: "Hand", to: "Monster Zone", line: 31 },
+  ], { "Kozmo Farmgirl": "31061682" });
+  assert.equal(result.correlated.length, 0);
+  assert.equal(result.unmatchedDom.length, 1);
+});
+
+test("exposes passcode identity separately from observed physical slot evidence", () => {
+  const result = correlateDomWithEventLog(domEvent, [
+    { card: "Kozmo Farmgirl", from: "Monster Zone", to: "Banishment", line: 12 },
+  ], { "Kozmo Farmgirl": "31061682" });
+  assert.equal(result.correlated[0].identityKey, "31061682");
+  assert.equal(result.correlated[0].observedSlots.length, 2);
+  assert.equal(result.correlated[0].observedSlots[0].id, "game-field-player-monster1");
+});
