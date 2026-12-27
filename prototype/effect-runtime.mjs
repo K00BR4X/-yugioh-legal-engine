@@ -66,13 +66,21 @@ function usageCounterKey(definition, event, turnToken) {
   const usage = definition.usage;
   if (!usage) return null;
   let subject;
-  if (usage.scope === "per_copy") subject = event.sourceInstanceId;
-  else if (usage.scope === "per_card_name") subject = String(definition.cardCode);
-  else if (usage.scope === "per_effect") subject = definition.effectId;
-  else subject = event.controller;
+  if (usage.scope === "per_copy") {
+    if (event.sourceInstanceId == null) return null;
+    subject = String(event.sourceInstanceId) + ":" + definition.effectId;
+  } else if (usage.scope === "per_card_name") {
+    subject = String(usage.key ?? definition.cardCode);
+  } else if (usage.scope === "per_effect") {
+    subject = definition.effectId;
+  } else {
+    subject = usage.key ?? definition.effectId;
+    if (event.controller == null) return null;
+    subject = String(event.controller) + ":" + subject;
+  }
   if (subject == null) return null;
   const period = usage.reset === "duel" ? "duel" : String(event.turnToken ?? turnToken ?? "turn_unknown");
-  return [period, usage.scope, subject, definition.effectId].join("|");
+  return [period, usage.scope, subject].join("|");
 }
 
 export function canUseEffect(state, effectId, context = {}) {
@@ -146,7 +154,16 @@ export function applyEffectRuntimeEvent(previousState, event) {
     }
     if (!event.activationId) throw new TypeError("Activation events require activationId");
     const prior = state.activations[event.activationId];
-    if (prior) return state;
+    if (prior) {
+      if (event.type === "activation_not_negated" && prior.status === "attempted") {
+        prior.status = "activation_not_negated";
+        if (definition.usage && definition.usage.consumeOn === "on_activation_not_negated" && prior.usageConsumed !== true) {
+          consumeUsage(state, definition, { ...event, ...prior });
+          prior.usageConsumed = true;
+        }
+      }
+      return state;
+    }
     const activation = {
       activationId: event.activationId,
       effectId: event.effectId,
