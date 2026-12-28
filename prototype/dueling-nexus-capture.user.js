@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yu-Gi-Oh! Duel Capture (Dueling Nexus)
 // @namespace    https://github.com/K00BR4X/-yugioh-legal-engine
-// @version      0.1.3
+// @version      0.1.4
 // @updateURL    https://raw.githubusercontent.com/K00BR4X/-yugioh-legal-engine/main/prototype/dueling-nexus-capture.user.js
 // @downloadURL  https://raw.githubusercontent.com/K00BR4X/-yugioh-legal-engine/main/prototype/dueling-nexus-capture.user.js
 // @description  Captures public board transitions and visible duel-log text for later analysis.
@@ -144,10 +144,14 @@
 
   let previousLogEntries = null;
 
+  const logCandidates = () => [...document.querySelectorAll(LOG_ROOT_SELECTOR)];
+
   const readLogEntries = () => {
-    const root = document.querySelector(LOG_ROOT_SELECTOR) || document;
-    return [...root.querySelectorAll(LOG_ENTRY_SELECTOR)]
-      .map(el => (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim())
+    // The live DOM diagnostic confirmed 68 individual .game-log-entry nodes.
+    // Query the document directly: the selected root can be a sibling or an
+    // outer panel that does not contain the actual entries in every Nexus view.
+    return [...document.querySelectorAll(LOG_ENTRY_SELECTOR)]
+      .map(el => (el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim())
       .filter(text => text && text !== "Rewind here" && text !== "Jump to live");
   };
 
