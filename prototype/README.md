@@ -244,3 +244,8 @@ The monitor is append-only for Event Log evidence: pass the complete currently a
 Raw card wrapper/image CSS class, style and transform evidence is retained in each canonical card observation. It is not interpreted as face-up/face-down or Attack/Defense until the Dueling Nexus presentation mapping is verified. The readiness report remains diagnostic-only and never certifies legality or live OCGCore importability.
 
 Tests: `node --test prototype/duel-monitor.test.mjs prototype/live-dom-observer.test.mjs prototype/duel-state-accumulator.test.mjs`.
+
+
+## Automatic Dueling Nexus capture userscript
+
+`dueling-nexus-capture.user.js` is an experimental Tampermonkey userscript. Install it once; it starts automatically on Dueling Nexus, records rendered board/hand transitions and attempts to capture visible Game Log/Event Log text. It adds an **Exportar partida** button that downloads a JSON file. The current 3.0 log selector is not yet verified, so inspect `diagnostics.detectedLogContainers` and `logLines` in the first export before relying on log coverage. See [automatic capture installation and limitations](../docs/dueling-nexus-capture-userscript.md).
