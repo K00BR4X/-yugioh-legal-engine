@@ -33,6 +33,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check browser userscript syntax
+        run: node --check prototype/dueling-nexus-capture.user.js
       - name: Run parser and reducer tests
         run: node --test prototype/*.test.mjs
 
