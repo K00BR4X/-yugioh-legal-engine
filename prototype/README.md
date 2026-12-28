@@ -29,6 +29,8 @@ CI downloads the source archive through the GitHub API rather than using Git che
 
 It debounces DOM mutations and diffs each stable snapshot against the immediately previous committed snapshot. This avoids repeatedly reporting persistent differences against the original baseline. It does not inspect hidden game state, infer card effects, or establish chain causality.
 
+The observer also captures rendered `.game-life-bar` values as raw observations. It assigns a side only when explicit `data-side` / `data-player` metadata exists; it never maps bars by their order. Card CSS, transforms, aria/title and explicit data-position attributes are retained as evidence but are not converted into Attack/Defense or face-up/face-down. See [DOM life-point and position evidence](../docs/dom-life-point-position-observation.md).
+
 The browser-console entry point is:
 
 ```js
