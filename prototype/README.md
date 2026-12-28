@@ -249,3 +249,20 @@ Tests: `node --test prototype/duel-monitor.test.mjs prototype/live-dom-observer.
 ## Automatic Dueling Nexus capture userscript
 
 `dueling-nexus-capture.user.js` is an experimental Tampermonkey userscript. Install it once; it starts automatically on Dueling Nexus, records rendered board/hand transitions and attempts to capture visible Game Log/Event Log text. It adds an **Exportar partida** button that downloads a JSON file. The current 3.0 log selector is not yet verified, so inspect `diagnostics.detectedLogContainers` and `logLines` in the first export before relying on log coverage. See [automatic capture installation and limitations](../docs/dueling-nexus-capture-userscript.md).
+
+### Exported browser-capture analysis
+
+`analyzeDuelCapture(capture)` in `capture-analysis.mjs` consumes the JSON exported by the Tampermonkey userscript. It filters individual `game-log-entry` records, preserves each entry's observation timestamp and capture certainty, runs the existing conservative Event Log parser/reducer, and reports board snapshot/transition counts. Adjacent identical text is reported as a diagnostic only; it is never silently deduplicated because repeated identical events can be legitimate.
+
+Example:
+
+```js
+import { readFile } from "node:fs/promises";
+import { analyzeDuelCapture } from "./capture-analysis.mjs";
+
+const capture = JSON.parse(await readFile("duel-capture.json", "utf8"));
+const analysis = analyzeDuelCapture(capture);
+console.log(analysis.metrics, analysis.state);
+```
+
+This is offline analysis of an exported capture. It does not upload data or claim that DOM changes are causally linked to Event Log entries.
