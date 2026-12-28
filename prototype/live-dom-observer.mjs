@@ -20,7 +20,40 @@ function presentationEvidence(cardElement, image) {
     imageClass: classText(image),
     imageStyle: image?.getAttribute?.("style") ?? null,
     imageTransform: image?.style?.transform ?? null,
+    cardAriaLabel: cardElement.getAttribute?.("aria-label") ?? null,
+    cardTitle: cardElement.getAttribute?.("title") ?? null,
+    // Keep any explicit position metadata as raw evidence; do not normalize CSS rotation.
+    dataPosition: cardElement.getAttribute?.("data-position") ?? null,
+    dataPos: cardElement.getAttribute?.("data-pos") ?? null,
   };
+}
+
+function exactLifePointValue(text) {
+  const normalized = String(text ?? "").trim().replace(/[,_\s]/g, "");
+  return /^\d{1,6}$/.test(normalized) ? Number(normalized) : null;
+}
+
+function readLifePointObservations(documentRef) {
+  return [...documentRef.querySelectorAll(".game-life-bar")].map((element, index) => {
+    const text = String(element.innerText ?? element.textContent ?? "").trim().replace(/\s+/g, " ");
+    const parts = [...(element.querySelectorAll?.(".game-life-bar-part") ?? [])].map(part => {
+      const partText = String(part.innerText ?? part.textContent ?? "").trim().replace(/\s+/g, " ");
+      return { text: partText, value: exactLifePointValue(partText) };
+    });
+    const explicitSide = element.getAttribute?.("data-side") ??
+      element.getAttribute?.("data-player") ?? null;
+    return {
+      id: element.id || null,
+      className: classText(element),
+      text,
+      value: exactLifePointValue(text) ?? (parts.length === 1 ? parts[0].value : null),
+      parts,
+      side: explicitSide === "player" || explicitSide === "opponent" ? explicitSide : null,
+      ariaLabel: element.getAttribute?.("aria-label") ?? null,
+      title: element.getAttribute?.("title") ?? null,
+      provenance: "dueling_nexus_rendered_dom",
+    };
+  });
 }
 
 function cardFromElement(cardElement) {
@@ -104,7 +137,8 @@ export function readDuelingNexusSnapshot(documentRef = globalThis.document) {
     .map(readZone)
     .sort((a, b) => a.id.localeCompare(b.id));
   const hands = ["player", "opponent"].map(side => readHand(documentRef, side));
-  return { field, hands };
+  const lifePoints = readLifePointObservations(documentRef);
+  return { field, hands, lifePoints };
 }
 
 /** Return semantic differences between two consecutive normalized snapshots. */
@@ -119,6 +153,10 @@ export function diffDuelingNexusSnapshots(before, after) {
     if (JSON.stringify(previous) !== JSON.stringify(next)) {
       changes.push({ type: "field", zone: id, before: previous, after: next });
     }
+  }
+
+  if (JSON.stringify(before.lifePoints ?? []) !== JSON.stringify(after.lifePoints ?? [])) {
+    changes.push({ type: "life_points", before: before.lifePoints ?? [], after: after.lifePoints ?? [] });
   }
 
   const previousHands = new Map(before.hands.map(hand => [hand.side, hand]));
@@ -156,6 +194,8 @@ export function observeDuelingNexus({
     ...documentRef.querySelectorAll("td.game-field-zone[id]"),
     documentRef.getElementById("game-field-player-hand"),
     documentRef.getElementById("game-field-opponent-hand"),
+    documentRef.getElementById("game-field"),
+    ...documentRef.querySelectorAll(".game-life-bar"),
   ].filter(Boolean);
 
   let committed = readDuelingNexusSnapshot(documentRef);
