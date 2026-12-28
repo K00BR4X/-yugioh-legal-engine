@@ -5,12 +5,13 @@ import {
   readDuelingNexusSnapshot,
 } from "./live-dom-observer.mjs";
 
-function fakeNode({ id = "", src = "", text = "", children = [], attrs = {}, className = "" } = {}) {
+function fakeNode({ id = "", src = "", text = "", children = [], attrs = {}, className = "", rect = null } = {}) {
   return {
     id,
     className,
     textContent: text,
     innerText: text,
+    getBoundingClientRect: rect ? () => rect : undefined,
     getAttribute(name) { return name === "src" ? src : (attrs[name] ?? null); },
     querySelector(selector) {
       if (selector.includes("card-image-element")) return children.find(x => x.kind === "image") ?? null;
@@ -161,4 +162,31 @@ test("preserves explicit data-position as evidence but does not infer battle pos
   });
   assert.equal(snapshot.field[0].presentation.dataPosition, "defense");
   assert.equal(snapshot.field[0].battlePosition, undefined);
+});
+
+
+test("captures board-relative field cell geometry without assigning columns", () => {
+  const board = fakeNode({
+    id: "game-field",
+    rect: { left: 100, top: 200, width: 900, height: 600 },
+  });
+  const zone = fakeNode({
+    id: "game-field-player-monster3",
+    rect: { left: 460, top: 500, width: 100, height: 100 },
+  });
+  const snapshot = readDuelingNexusSnapshot({
+    querySelectorAll: selector => selector === "td.game-field-zone[id]" ? [zone] : [],
+    getElementById: id => id === "game-field" ? board : null,
+  });
+  assert.deepEqual(snapshot.field[0].geometry, {
+    left: 460,
+    top: 500,
+    width: 100,
+    height: 100,
+    centerX: 510,
+    centerY: 550,
+    boardRelativeCenterX: 410,
+    boardRelativeCenterY: 350,
+    coordinateSpace: "game_field_relative",
+  });
 });
