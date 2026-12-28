@@ -38,6 +38,7 @@ export function createDuelState() {
     players: {
       player: { label: null, lifePoints: null },
       opponent: { label: null, lifePoints: null },
+      lifePointObservations: [],
       lifePointChanges: [],
     },
     field: {},
@@ -184,6 +185,13 @@ export function applyDomSnapshot(previousState, snapshot, observedAt = null) {
 
   state.field = nextField;
   state.hands = nextHands;
+  state.players.lifePointObservations = (snapshot.lifePoints ?? []).map(item => clone(item));
+  for (const observation of state.players.lifePointObservations) {
+    if ((observation.side === "player" || observation.side === "opponent") &&
+        Number.isInteger(observation.value) && observation.value >= 0) {
+      state.players[observation.side].lifePoints = observation.value;
+    }
+  }
   state.snapshotCount += 1;
   state.lastObservedAt = observedAt;
   return state;
