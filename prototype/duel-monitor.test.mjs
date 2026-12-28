@@ -30,6 +30,8 @@ test("monitor composes initial DOM snapshot, Event Log evidence and readiness", 
   });
   assert.equal(monitor.getState().snapshotCount, 1);
   assert.equal(monitor.getReadiness().importable, false);
+  monitor.refresh();
+  assert.equal(monitor.getState().snapshotCount, 1, "unchanged refresh must not duplicate a snapshot");
 
   const update = monitor.ingestEventLog("[K0BR4X]: Kozmo Farmgirl was Summoned from the Hand");
   assert.equal(update.kind, "event_log");
@@ -111,5 +113,11 @@ test("monitor links matching DOM/Event Log evidence but never claims causality",
   assert.equal(correlations.length, 1);
   assert.equal(correlations[0].causalCertainty, "not_established");
   assert.equal(correlations[0].movement.card, "Kozmo Farmgirl");
+  monitor.ingestEventLog("[K0BR4X]: Kozmo Farmgirl was Summoned from the Hand");
+  assert.equal(
+    monitor.getState().eventEvidence.domEventCorrelations.length,
+    1,
+    "re-ingesting the complete Event Log must not duplicate correlations",
+  );
   monitor.stop();
 });
