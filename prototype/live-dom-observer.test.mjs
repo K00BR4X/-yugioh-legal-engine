@@ -190,3 +190,13 @@ test("captures board-relative field cell geometry without assigning columns", ()
     coordinateSpace: "game_field_relative",
   });
 });
+
+
+test("emits a semantic diff when rendered life points change", () => {
+  const before = { field: [], hands: [], lifePoints: [{ side: "player", value: 8000 }] };
+  const after = { field: [], hands: [], lifePoints: [{ side: "player", value: 7500 }] };
+  const changes = diffDuelingNexusSnapshots(before, after);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].type, "life_points");
+  assert.equal(changes[0].after[0].value, 7500);
+});
