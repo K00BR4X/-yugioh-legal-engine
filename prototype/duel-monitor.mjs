@@ -20,12 +20,14 @@ export function createDuelMonitor({
   maxDomEvents = 500,
 } = {}) {
   let state = createDuelState();
-  let lastDomEvent = null;
   let lastSnapshot = null;
   const domEventHistory = [];
   let latestReduction = null;
   let latestReadiness = buildDuelStateReadinessReport(state);
   let stopped = false;
+  if (!Number.isInteger(maxDomEvents) || maxDomEvents < 1) {
+    throw new RangeError("maxDomEvents must be a positive integer");
+  }
 
   const publish = (kind, details = {}) => {
     const update = {
@@ -57,7 +59,6 @@ export function createDuelMonitor({
 
   const acceptDomEvent = event => {
     if (stopped) return null;
-    lastDomEvent = event;
     lastSnapshot = event.after;
     domEventHistory.push(event);
     if (domEventHistory.length > maxDomEvents) domEventHistory.splice(0, domEventHistory.length - maxDomEvents);
