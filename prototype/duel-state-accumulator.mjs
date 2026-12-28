@@ -134,6 +134,7 @@ export function applyDomSnapshot(previousState, snapshot, observedAt = null) {
       boardSide: zone.boardSide ?? null,
       zone: zone.zone ?? "Unknown",
       slotIndex: Number.isInteger(zone.slotIndex) ? zone.slotIndex : null,
+      geometry: zone.geometry == null ? null : clone(zone.geometry),
       // The observed DOM IDs identify a slot, but the shared physical-column
       // convention for both board sides has not yet been verified.
       column: null,
