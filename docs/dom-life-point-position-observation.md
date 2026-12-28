@@ -19,6 +19,10 @@ The observer assigns a player side only when the element explicitly exposes `dat
 
 If the current UI does not expose those selectors or explicit side metadata, the values remain unavailable/unmapped. This is intentional.
 
+## Physical geometry
+
+Each rendered field cell now records its bounding rectangle and center relative to `#game-field` when that element is available; otherwise it records viewport coordinates. This supplies measurable horizontal/vertical evidence for later column calibration. The accumulator preserves the geometry, but does not yet assign a canonical physical column. A mapping must be calibrated against simultaneous player/opponent Monster and Spell/Trap slots and both Extra Monster Zones before it is trusted.
+
 ## Battle position
 
 The card observer preserves the card/image class, inline style, transform, aria-label, title and any explicit `data-position` / `data-pos` attributes. These are raw presentation evidence only. The engine does not translate a 90/180-degree rotation, CSS class, or image orientation into face-up/face-down or Attack/Defense.
