@@ -5,11 +5,13 @@ import {
   readDuelingNexusSnapshot,
 } from "./live-dom-observer.mjs";
 
-function fakeNode({ id = "", src = "", text = "", children = [] } = {}) {
+function fakeNode({ id = "", src = "", text = "", children = [], attrs = {}, className = "" } = {}) {
   return {
     id,
+    className,
     textContent: text,
-    getAttribute(name) { return name === "src" ? src : null; },
+    innerText: text,
+    getAttribute(name) { return name === "src" ? src : (attrs[name] ?? null); },
     querySelector(selector) {
       if (selector.includes("card-image-element")) return children.find(x => x.kind === "image") ?? null;
       if (selector.includes("game-field-zone-content")) return children.find(x => x.kind === "card") ?? null;
@@ -17,7 +19,8 @@ function fakeNode({ id = "", src = "", text = "", children = [] } = {}) {
     },
     querySelectorAll(selector) {
       if (selector === ".game-field-stats-text") return children.filter(x => x.kind === "stat");
-      if (selector.includes("game-field-card")) return children.filter(x => x.kind === "card");
+      if (selector === ".game-field-card") return children.filter(x => x.kind === "card");
+      if (selector === ".game-life-bar-part") return children.filter(x => x.kind === "life-part");
       return [];
     },
   };
@@ -33,7 +36,7 @@ test("reads exact monster/spell slots and visible card passcodes", () => {
   ] });
   const spell = fakeNode({ id: "game-field-opponent-spell2", children: [] });
   const documentRef = {
-    querySelectorAll: () => [monster, spell],
+    querySelectorAll: selector => selector === "td.game-field-zone[id]" ? [monster, spell] : [],
     getElementById: () => null,
   };
   const snapshot = readDuelingNexusSnapshot(documentRef);
@@ -101,11 +104,61 @@ test("preserves raw CSS orientation evidence without labeling battle position", 
   };
   const zone = fakeNode({ id: "game-field-opponent-monster3", children: [card] });
   const snapshot = readDuelingNexusSnapshot({
-    querySelectorAll: () => [zone],
+    querySelectorAll: selector => selector === "td.game-field-zone[id]" ? [zone] : [],
     getElementById: () => null,
   });
   const observed = snapshot.field[0].presentation;
   assert.equal(observed.cardTransform, "rotate(90deg)");
   assert.equal(observed.imageTransform, "rotate(180deg)");
+  assert.equal(snapshot.field[0].battlePosition, undefined);
+});
+
+
+test("captures rendered life-point values without guessing player side", () => {
+  const playerLife = fakeNode({
+    id: "life-display-a",
+    className: "game-life-bar",
+    text: "7,500",
+    attrs: { "aria-label": "Life points", "data-side": "player" },
+  });
+  const opponentLife = fakeNode({
+    id: "life-display-b",
+    className: "game-life-bar",
+    text: "6,200",
+  });
+  const snapshot = readDuelingNexusSnapshot({
+    querySelectorAll: selector => selector === ".game-life-bar"
+      ? [playerLife, opponentLife]
+      : [],
+    getElementById: () => null,
+  });
+  assert.deepEqual(snapshot.lifePoints.map(item => item.value), [7500, 6200]);
+  assert.equal(snapshot.lifePoints[0].side, "player");
+  assert.equal(snapshot.lifePoints[1].side, null);
+});
+
+test("preserves explicit data-position as evidence but does not infer battle position", () => {
+  const image = {
+    kind: "image",
+    style: {},
+    className: "card-image-element",
+    getAttribute: name => name === "src" ? "/assets/card-images/common/71413901.jpg" : null,
+  };
+  const card = {
+    kind: "card",
+    className: "game-field-card",
+    style: {},
+    getAttribute: name => name === "data-position" ? "defense" : null,
+    querySelector: selector => selector.includes("card-image-element") ? image : null,
+  };
+  const zone = fakeNode({
+    id: "game-field-player-monster2",
+    children: [{ kind: "card", ...card }],
+  });
+  const snapshot = readDuelingNexusSnapshot({
+    querySelectorAll: selector => selector === "td.game-field-zone[id]" ? [zone] : [],
+    getElementById: () => null,
+  });
+  assert.equal(snapshot.field[0].presentation.dataPosition, "defense");
   assert.equal(snapshot.field[0].battlePosition, undefined);
 });
