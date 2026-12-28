@@ -53,6 +53,22 @@ test("new DOM snapshots replace current board while preserving event evidence", 
   assert.equal(b.snapshotCount, 2);
 });
 
+
+test("stores visible life points and maps a side only when the DOM labels it explicitly", () => {
+  const state = applyDomSnapshot(createDuelState(), {
+    field: [],
+    hands: emptyHands(),
+    lifePoints: [
+      { id: "life-a", value: 7500, side: "player", text: "7500" },
+      { id: "life-b", value: 6200, side: null, text: "6200" },
+    ],
+  });
+  assert.equal(state.players.player.lifePoints, 7500);
+  assert.equal(state.players.opponent.lifePoints, null);
+  assert.equal(state.players.lifePointObservations.length, 2);
+  assert.equal(state.players.lifePointObservations[1].value, 6200);
+});
+
 test("Event Log evidence is retained separately and does not mutate board inventory", () => {
   const base = applyDomSnapshot(createDuelState(), {
     field: [],
