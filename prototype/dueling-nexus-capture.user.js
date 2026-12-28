@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yu-Gi-Oh! Duel Capture (Dueling Nexus)
 // @namespace    https://github.com/K00BR4X/-yugioh-legal-engine
-// @version      0.1.1
+// @version      0.1.2
 // @description  Captures public board transitions and visible duel-log text for later analysis.
 // @match        https://duelingnexus.com/*
 // @match        https://www.duelingnexus.com/*
@@ -17,14 +17,9 @@
   const STORAGE_KEY = "ygo-duel-capture-v1";
   const MAX_EVENTS = 5000;
   const MAX_LOG_LINES = 10000;
-  // Dueling Nexus 3.0 observed selectors. Prefer the inner content node
-  // so the parent and child are not captured as duplicate log sources.
-  const LOG_SELECTOR_CANDIDATES = [
-    "#game-event-log-content",
-    "#game-event-log",
-    "#ci-ext-event-log",
-    "#ci-ext-log"
-  ];
+  // The event log's individual entries are the reliable event units.
+  const LOG_ENTRY_SELECTOR = ".game-log-entry";
+  const LOG_ROOT_SELECTOR = "#game-event-log-content, #game-event-log";
 
   const safeRead = () => {
     try {
@@ -145,92 +140,85 @@
     }
   };
 
-  const logCandidates = () => {
-    for (const selector of LOG_SELECTOR_CANDIDATES) {
-      const el = document.querySelector(selector);
-      if (el instanceof HTMLElement && el.innerText?.trim()) return [el];
-    }
-    return [];
-  };
+  let previousLogEntries = null;
 
-  const splitLogLines = text => (text || "")
-    .replace(/\r/g, "")
-    .split("\n")
-    .map(line => line.trim())
-    .filter(Boolean);
+  const readLogEntries = () => {
+    const root = document.querySelector(LOG_ROOT_SELECTOR) || document;
+    return [...root.querySelectorAll(LOG_ENTRY_SELECTOR)]
+      .map(el => (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim())
+      .filter(text => text && text !== "Rewind here" && text !== "Jump to live");
+  };
 
   const captureLogs = () => {
     if (!active) return;
-    for (const el of logCandidates()) {
-      const sourceId = el.id || el.tagName;
-      const text = (el.innerText || el.textContent || "").replace(/\r/g, "").trim();
-      if (!text) continue;
+    const current = readLogEntries();
+    if (!current.length) return;
 
-      const previousText = seenLogText.get(el) || "";
-      if (text === previousText) continue;
-
-      const previousLines = splitLogLines(previousText);
-      const currentLines = splitLogLines(text);
-      let additions = [];
-
-      if (!previousText || text.startsWith(previousText)) {
-        additions = splitLogLines(text.slice(previousText.length));
-      } else {
-        // Handle panel rerenders/virtualization by matching the old tail
-        // against the new head and capturing only the non-overlapping tail.
-        let overlap = Math.min(previousLines.length, currentLines.length);
-        while (overlap > 0) {
-          const oldTail = previousLines.slice(-overlap);
-          const newHead = currentLines.slice(0, overlap);
-          if (oldTail.every((line, index) => line === newHead[index])) break;
-          overlap--;
-        }
-
-        if (overlap > 0) {
-          additions = currentLines.slice(overlap);
-        } else {
-          data.diagnostics.push({
-            observedAt: new Date().toISOString(),
-            kind: "log_panel_rewrite_without_overlap",
-            sourceId,
-            previousLineCount: previousLines.length,
-            currentLineCount: currentLines.length
-          });
-          const newest = currentLines.at(-1);
-          if (newest && !previousLines.includes(newest)) additions = [newest];
-        }
-
-        data.diagnostics.push({
+    if (previousLogEntries === null) {
+      previousLogEntries = current;
+      for (const line of current) {
+        data.logLines.push({
           observedAt: new Date().toISOString(),
-          kind: "log_panel_rerender",
-          sourceId,
-          previousLineCount: previousLines.length,
-          currentLineCount: currentLines.length,
-          overlapLines: overlap
-        });
-      }
-
-      seenLogText.set(el, text);
-      if (additions.length) {
-        for (const line of additions) data.logLines.push({
-          observedAt: new Date().toISOString(),
-          sourceId,
+          sourceId: "game-log-entry",
           text: line,
-          certainty: "incremental_dom_observation"
+          certainty: "initial_visible_log_entry"
         });
-        if (data.logLines.length > MAX_LOG_LINES) {
-          data.logLines.splice(0, data.logLines.length - MAX_LOG_LINES);
-        }
-        if (!data.logSources.some(source => source.sourceId === sourceId)) {
-          data.logSources.push({
-            observedAt: new Date().toISOString(),
-            sourceId,
-            selectorMatched: true
-          });
-        }
       }
-      if (additions.length || data.diagnostics.length) persist();
+      data.logSources = data.logSources || [];
+      if (!data.logSources.some(source => source.sourceId === "game-log-entry")) {
+        data.logSources.push({
+          observedAt: new Date().toISOString(),
+          sourceId: "game-log-entry",
+          selectorMatched: true
+        });
+      }
+      if (data.logLines.length > MAX_LOG_LINES) {
+        data.logLines.splice(0, data.logLines.length - MAX_LOG_LINES);
+      }
+      persist();
+      return;
     }
+
+    if (current.length === previousLogEntries.length &&
+        current.every((line, index) => line === previousLogEntries[index])) return;
+
+    // Match the longest previous tail against the current head. This handles
+    // append-only logs and bounded/virtualized lists without replaying history.
+    let overlap = Math.min(previousLogEntries.length, current.length);
+    while (overlap > 0) {
+      const oldTail = previousLogEntries.slice(-overlap);
+      const newHead = current.slice(0, overlap);
+      if (oldTail.every((line, index) => line === newHead[index])) break;
+      overlap--;
+    }
+
+    let additions = [];
+    if (overlap > 0) {
+      additions = current.slice(overlap);
+    } else {
+      data.diagnostics.push({
+        observedAt: new Date().toISOString(),
+        kind: "event_log_sequence_rewritten_without_overlap",
+        previousCount: previousLogEntries.length,
+        currentCount: current.length
+      });
+      // A rewind or panel replacement is not a trustworthy new event stream.
+      // Do not import the entire list again; retain only a genuinely new tail.
+      const newest = current[current.length - 1];
+      if (newest && !previousLogEntries.includes(newest)) additions = [newest];
+    }
+
+    previousLogEntries = current;
+    for (const line of additions) data.logLines.push({
+      observedAt: new Date().toISOString(),
+      sourceId: "game-log-entry",
+      text: line,
+      certainty: "incremental_dom_event_entry"
+    });
+    if (data.logLines.length > MAX_LOG_LINES) {
+      data.logLines.splice(0, data.logLines.length - MAX_LOG_LINES);
+    }
+    if (additions.length || overlap === 0) persist();
   };
 
   const exportData = () => {
