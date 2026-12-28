@@ -36,6 +36,22 @@ test("accumulates exact DOM slots without inventing physical columns", () => {
   assert.equal(state.hands.opponent.unknownCount, 3);
 });
 
+test("retains measured slot geometry without assigning an uncalibrated column", () => {
+  const state = applyDomSnapshot(createDuelState(), {
+    field: [{
+      id: "game-field-player-monster3",
+      boardSide: "player",
+      zone: "Monster Zone",
+      slotIndex: 3,
+      occupied: false,
+      geometry: { centerX: 410, centerY: 350, coordinateSpace: "game_field_relative" },
+    }],
+    hands: emptyHands(),
+  });
+  assert.equal(state.field["game-field-player-monster3"].geometry.centerX, 410);
+  assert.equal(state.field["game-field-player-monster3"].column, null);
+});
+
 test("new DOM snapshots replace current board while preserving event evidence", () => {
   const first = {
     field: [{ id: "game-field-player-monster1", boardSide: "player", zone: "Monster Zone", slotIndex: 1, occupied: true, cardCode: "111", identityKnown: true }],
