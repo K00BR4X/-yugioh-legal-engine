@@ -103,7 +103,27 @@ function zoneDescriptor(id) {
   return { boardSide: null, zone: "Unknown", slotIndex: null };
 }
 
-function readZone(zoneElement) {
+function rectEvidence(element, boardRect = null) {
+  if (typeof element?.getBoundingClientRect !== "function") return null;
+  const rect = element.getBoundingClientRect();
+  if (![rect.left, rect.top, rect.width, rect.height].every(Number.isFinite)) return null;
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const round = value => Math.round(value * 100) / 100;
+  return {
+    left: round(rect.left),
+    top: round(rect.top),
+    width: round(rect.width),
+    height: round(rect.height),
+    centerX: round(centerX),
+    centerY: round(centerY),
+    boardRelativeCenterX: boardRect ? round(centerX - boardRect.left) : null,
+    boardRelativeCenterY: boardRect ? round(centerY - boardRect.top) : null,
+    coordinateSpace: boardRect ? "game_field_relative" : "viewport",
+  };
+}
+
+function readZone(zoneElement, boardRect = null) {
   const id = zoneElement.id;
   const descriptor = zoneDescriptor(id);
   const cardElement = zoneElement.querySelector(":scope > .game-field-zone-content > .game-field-card");
@@ -111,6 +131,7 @@ function readZone(zoneElement) {
   return {
     id,
     ...descriptor,
+    geometry: rectEvidence(zoneElement, boardRect),
     occupied: Boolean(card),
     cardCode: card?.cardCode ?? null,
     identityKnown: card?.identityKnown ?? false,
@@ -133,8 +154,12 @@ function readHand(documentRef, side) {
 /** Read a normalized snapshot from the currently rendered public board. */
 export function readDuelingNexusSnapshot(documentRef = globalThis.document) {
   if (!documentRef) throw new Error("A document reference is required");
+  const boardElement = documentRef.getElementById("game-field");
+  const boardRect = typeof boardElement?.getBoundingClientRect === "function"
+    ? boardElement.getBoundingClientRect()
+    : null;
   const field = [...documentRef.querySelectorAll("td.game-field-zone[id]")]
-    .map(readZone)
+    .map(zone => readZone(zone, boardRect))
     .sort((a, b) => a.id.localeCompare(b.id));
   const hands = ["player", "opponent"].map(side => readHand(documentRef, side));
   const lifePoints = readLifePointObservations(documentRef);
