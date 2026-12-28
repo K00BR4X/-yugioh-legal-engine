@@ -151,7 +151,7 @@
     // Query the document directly: the selected root can be a sibling or an
     // outer panel that does not contain the actual entries in every Nexus view.
     return [...document.querySelectorAll(LOG_ENTRY_SELECTOR)]
-      .map(el => (el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim())
+      .map(el => (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim())
       .filter(text => text && text !== "Rewind here" && text !== "Jump to live");
   };
 
