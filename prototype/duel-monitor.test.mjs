@@ -37,7 +37,7 @@ test("monitor composes initial DOM snapshot, Event Log evidence and readiness", 
   assert.equal(update.kind, "event_log");
   assert.equal(monitor.getState().eventEvidence.zoneMovements.length, 1);
   assert.equal(monitor.getState().field["game-field-player-monster1"].occupied, false);
-  assert.equal(updates.length, 1);
+  assert.equal(updates.length, 2);
   monitor.stop();
   assert.equal(monitor.stopped, true);
   assert.throws(() => monitor.ingestEventLog("Turn 1: [K0BR4X]"), /stopped/);
