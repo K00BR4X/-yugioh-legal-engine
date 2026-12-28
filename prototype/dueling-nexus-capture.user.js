@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name         Yu-Gi-Oh! Duel Capture (Dueling Nexus)
 // @namespace    https://github.com/K00BR4X/-yugioh-legal-engine
-// @version      0.1.2
+// @version      0.1.3
+// @updateURL    https://raw.githubusercontent.com/K00BR4X/-yugioh-legal-engine/main/prototype/dueling-nexus-capture.user.js
+// @downloadURL  https://raw.githubusercontent.com/K00BR4X/-yugioh-legal-engine/main/prototype/dueling-nexus-capture.user.js
 // @description  Captures public board transitions and visible duel-log text for later analysis.
 // @match        https://duelingnexus.com/*
 // @match        https://www.duelingnexus.com/*
