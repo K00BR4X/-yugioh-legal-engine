@@ -114,10 +114,10 @@
     });
 
     const lifePoints = [...document.querySelectorAll(".game-life-bar")].map(el => {
-      const rawText = (el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim();
-      const normalized = rawText.replace(/[,_\\s]/g, "");
+      const rawText = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+      const normalized = rawText.replace(/[,_\s]/g, "");
       const explicitSide = String(el.getAttribute("data-side") || el.getAttribute("data-player") || "").toLowerCase();
-      const parsed = /^\\d{1,6}$/.test(normalized) ? Number(normalized) : null;
+      const parsed = /^\d{1,6}$/.test(normalized) ? Number(normalized) : null;
       return {
         id: el.id || null,
         side: explicitSide === "player" || explicitSide === "opponent" ? explicitSide : null,
