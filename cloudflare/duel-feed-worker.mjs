@@ -124,6 +124,13 @@ export default {
       }
     }
 
+    if (body.reset === true) {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM duel_logs WHERE channel = ?").bind(route.channel),
+        env.DB.prepare("DELETE FROM duel_transitions WHERE channel = ?").bind(route.channel),
+      ]);
+    }
+
     const statements = [];
     for (const entry of logs) {
       statements.push(env.DB.prepare(
@@ -167,6 +174,7 @@ export default {
 
     return json({
       ok: true,
+      resetDone: body.reset === true,
       acceptedLogs: logs.length,
       acceptedTransitions: transitions.length,
       lastLogSeq: logs.length ? logs[logs.length - 1].seq : null,
