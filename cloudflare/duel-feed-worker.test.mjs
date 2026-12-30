@@ -24,7 +24,11 @@ function makeDb() {
         return { results: [] };
       },
       async run() {
-        if (sql.includes("INSERT OR IGNORE INTO duel_logs")) {
+        if (sql.includes("DELETE FROM duel_logs")) {
+          for (const [key, row] of logs) if (row.channel === values[0]) logs.delete(key);
+        } else if (sql.includes("DELETE FROM duel_transitions")) {
+          for (const [key, row] of transitions) if (row.channel === values[0]) transitions.delete(key);
+        } else if (sql.includes("INSERT OR IGNORE INTO duel_logs")) {
           const [channel, seq, observed_at, text, certainty] = values;
           logs.set(channel + ":" + seq, { channel, seq, observed_at, text, certainty });
         } else if (sql.includes("INSERT OR IGNORE INTO duel_transitions")) {
@@ -104,6 +108,36 @@ test("push/read round-trip preserves ordered events, snapshot and manual facts",
   }), env);
   assert.equal(repeated.status, 200);
   assert.deepEqual(DB.counts(), { logs: 2, transitions: 1 });
+});
+
+test("resets the same feed channel cleanly when a new duel starts", async () => {
+  const env = { DB: makeDb() };
+  const post = (body) => worker.fetch(new Request(base + "/v1/push/" + channel, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  }), env);
+
+  await post({
+    startedAt: "2026-12-29T19:00:00.000Z",
+    snapshotCount: 1, transitionCount: 0, latestSnapshot: { duel: 1 },
+    logs: [{ seq: 0, text: "Duel started" }, { seq: 1, text: "Turn 1: [A]" }],
+    transitions: []
+  });
+
+  const reset = await post({
+    reset: true,
+    startedAt: "2026-12-29T20:00:00.000Z",
+    snapshotCount: 1, transitionCount: 0, latestSnapshot: { duel: 2 },
+    manualFacts: [],
+    logs: [{ seq: 0, text: "Duel started" }, { seq: 1, text: "Turn 1: [B]" }],
+    transitions: []
+  });
+  assert.equal(reset.status, 200);
+
+  const read = await worker.fetch(new Request(base + "/v1/read/" + channel), env);
+  const feed = await read.json();
+  assert.equal(feed.logLines.length, 2);
+  assert.equal(feed.logLines[1].text, "Turn 1: [B]");
+  assert.deepEqual(feed.latestSnapshot, { duel: 2 });
 });
 
 test("rejects malformed channel, JSON and oversized batches", async () => {
