@@ -30,14 +30,14 @@ async function readFeed(db, channel) {
 
   const [logResult, transitionResult] = await Promise.all([
     db.prepare(
-      "SELECT seq, observed_at, text, certainty FROM duel_logs WHERE channel = ? ORDER BY seq ASC LIMIT 2000"
+      "SELECT seq, observed_at, text, certainty FROM duel_logs WHERE channel = ? ORDER BY seq DESC LIMIT 2000"
     ).bind(channel).all(),
     db.prepare(
       "SELECT seq, observed_at, payload_json FROM duel_transitions WHERE channel = ? ORDER BY seq DESC LIMIT 1000"
     ).bind(channel).all(),
   ]);
 
-  const logs = logResult.results ?? [];
+  const logs = (logResult.results ?? []).reverse();
   const transitions = (transitionResult.results ?? []).reverse();
 
   return {
