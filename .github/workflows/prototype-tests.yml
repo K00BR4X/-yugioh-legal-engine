@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "prototype/**"
+      - "cloudflare/**"
       - ".github/workflows/prototype-tests.yml"
   pull_request:
     paths:
@@ -37,6 +38,8 @@ jobs:
         run: node --check prototype/dueling-nexus-capture.user.js
       - name: Run parser and reducer tests
         run: node --test prototype/*.test.mjs
+      - name: Test live feed Worker
+        run: node --test cloudflare/*.test.mjs
 
 
   ocgcore-wasm-smoke:
