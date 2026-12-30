@@ -217,6 +217,40 @@
     if (current.length === previousLogEntries.length &&
         current.every((line, index) => line === previousLogEntries[index])) return;
 
+    // A fresh Nexus duel clears/rebuilds the Event Log, which normally becomes
+    // a shorter list beginning with "Duel started". Reset the cloud feed with
+    // an explicit reset flag so the same private URL can be reused.
+    if (current[0] === "Duel started" && current.length < previousLogEntries.length) {
+      const baseUrl = data.remoteSync?.baseUrl || null;
+      const channel = data.remoteSync?.channel || null;
+      data = {
+        version: 1,
+        startedAt: new Date().toISOString(),
+        updatedAt: null,
+        page: location.href,
+        snapshots: [readSnapshot()],
+        snapshotSequence: 1,
+        transitions: [],
+        logSources: [{ observedAt: new Date().toISOString(), sourceId: "game-log-entry", selectorMatched: true }],
+        logLines: current.map(line => ({
+          observedAt: new Date().toISOString(),
+          sourceId: "game-log-entry",
+          text: line,
+          certainty: "initial_visible_log_entry"
+        })),
+        diagnostics: [{ observedAt: new Date().toISOString(), kind: "new_duel_detected_and_capture_reset" }],
+        manualFacts: [],
+        remoteSync: baseUrl && channel ? {
+          baseUrl, channel, logCursor: 0, transitionCursor: 0,
+          snapshotCursor: 0, manualFactCursor: 0, resetPending: true
+        } : null
+      };
+      lastSnapshot = data.snapshots[0];
+      previousLogEntries = current;
+      persist();
+      return;
+    }
+
     // Match the longest previous tail against the current head. This handles
     // append-only logs and bounded/virtualized lists without replaying history.
     let overlap = Math.min(previousLogEntries.length, current.length);
@@ -306,6 +340,7 @@
     const payload = {
       startedAt: data.startedAt,
       page: data.page,
+      reset: remote.resetPending === true,
       snapshotCount: snapshotSequence,
       transitionCount: data.transitions.length,
       latestSnapshot: data.snapshots.at(-1) || lastSnapshot,
@@ -328,6 +363,7 @@
           remote.transitionCursor = transitionStart + transitions.length;
           remote.snapshotCursor = snapshotSequence;
           remote.manualFactCursor = manualFacts.length;
+          remote.resetPending = false;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
           status.textContent = `FEED CONECTADO · ${remote.logCursor} eventos sincronizados`;
           const pending = remote.logCursor < data.logLines.length ||
