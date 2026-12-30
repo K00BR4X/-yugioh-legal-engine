@@ -1,14 +1,15 @@
 // ==UserScript==
 // @name         Yu-Gi-Oh! Duel Capture (Dueling Nexus)
 // @namespace    https://github.com/K00BR4X/-yugioh-legal-engine
-// @version      0.1.4
+// @version      0.2.0
 // @updateURL    https://raw.githubusercontent.com/K00BR4X/-yugioh-legal-engine/main/prototype/dueling-nexus-capture.user.js
 // @downloadURL  https://raw.githubusercontent.com/K00BR4X/-yugioh-legal-engine/main/prototype/dueling-nexus-capture.user.js
 // @description  Captures public board transitions and visible duel-log text for later analysis.
 // @match        https://duelingnexus.com/*
 // @match        https://www.duelingnexus.com/*
 // @run-at       document-idle
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @connect      workers.dev
 // ==/UserScript==
 
 (() => {
@@ -37,23 +38,35 @@
       transitions: [],
       logSources: [],
       logLines: [],
-      diagnostics: []
+      diagnostics: [],
+      manualFacts: [],
+      remoteSync: null,
+      snapshotSequence: 0
     };
   };
 
   let data = safeRead();
+  data.manualFacts = Array.isArray(data.manualFacts) ? data.manualFacts : [];
+  data.snapshotSequence = Number.isInteger(data.snapshotSequence) ? data.snapshotSequence : (data.snapshots?.length ?? 0);
+  data.remoteSync = data.remoteSync && typeof data.remoteSync === "object" ? data.remoteSync : null;
   let active = true;
   let boardObserver = null;
   let logObserver = null;
   let debounceTimer = null;
   let lastSnapshot = null;
+  let remoteSyncTimer = null;
+  let remoteSyncInFlight = false;
+  let remoteSyncAgain = false;
   const seenLogText = new Map();
 
   const persist = () => {
     data.updatedAt = new Date().toISOString();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      status.textContent = `CAPTURANDO · ${data.transitions.length} cambios · ${data.logLines.length} líneas`;
+      if (!data.remoteSync?.baseUrl) {
+        status.textContent = `CAPTURANDO · ${data.transitions.length} cambios · ${data.logLines.length} líneas`;
+      }
+      scheduleRemoteSync();
     } catch (error) {
       status.textContent = "ALMACENAMIENTO LLENO · exporta el registro";
       console.warn("[YGO Capture] No se pudo guardar en localStorage:", error);
@@ -100,7 +113,21 @@
       };
     });
 
-    return { observedAt: new Date().toISOString(), zones, hands };
+    const lifePoints = [...document.querySelectorAll(".game-life-bar")].map(el => {
+      const rawText = (el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim();
+      const normalized = rawText.replace(/[,_\\s]/g, "");
+      const explicitSide = String(el.getAttribute("data-side") || el.getAttribute("data-player") || "").toLowerCase();
+      const parsed = /^\\d{1,6}$/.test(normalized) ? Number(normalized) : null;
+      return {
+        id: el.id || null,
+        side: explicitSide === "player" || explicitSide === "opponent" ? explicitSide : null,
+        rawText,
+        value: Number.isInteger(parsed) ? parsed : null,
+        ariaLabel: el.getAttribute("aria-label"),
+        title: el.getAttribute("title")
+      };
+    });
+    return { observedAt: new Date().toISOString(), zones, hands, lifePoints };
   };
 
   const diffSnapshots = (before, after) => {
@@ -128,6 +155,7 @@
     if (!lastSnapshot) {
       lastSnapshot = next;
       data.snapshots.push(next);
+      data.snapshotSequence += 1;
       persist();
       return;
     }
@@ -136,6 +164,7 @@
       data.transitions.push({ observedAt: next.observedAt, reason, changes });
       if (data.transitions.length > MAX_EVENTS) data.transitions.splice(0, data.transitions.length - MAX_EVENTS);
       data.snapshots.push(next);
+      data.snapshotSequence += 1;
       if (data.snapshots.length > 100) data.snapshots.splice(0, data.snapshots.length - 100);
       lastSnapshot = next;
       persist();
@@ -227,6 +256,165 @@
     if (additions.length || overlap === 0) persist();
   };
 
+  const randomChannel = () => {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    return [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+  };
+
+  const remoteReadUrl = () => {
+    const remote = data.remoteSync;
+    return remote?.baseUrl && remote?.channel
+      ? `${remote.baseUrl}/v1/read/${remote.channel}`
+      : null;
+  };
+
+  const scheduleRemoteSync = () => {
+    if (!data.remoteSync?.baseUrl || !data.remoteSync?.channel) return;
+    if (remoteSyncTimer) clearTimeout(remoteSyncTimer);
+    remoteSyncTimer = setTimeout(pushRemoteSync, 450);
+  };
+
+  const pushRemoteSync = () => {
+    if (!active || !data.remoteSync?.baseUrl || !data.remoteSync?.channel) return;
+    if (remoteSyncInFlight) {
+      remoteSyncAgain = true;
+      return;
+    }
+
+    const remote = data.remoteSync;
+    const logStart = Number.isInteger(remote.logCursor) ? remote.logCursor : 0;
+    const transitionStart = Number.isInteger(remote.transitionCursor) ? remote.transitionCursor : 0;
+    const snapshotSequence = data.snapshotSequence || data.snapshots.length;
+    const manualFacts = data.manualFacts || [];
+    const hasSnapshotUpdate = snapshotSequence > (remote.snapshotCursor || 0);
+    const hasManualUpdate = manualFacts.length > (remote.manualFactCursor || 0);
+    const logs = data.logLines.slice(logStart, logStart + 200).map((entry, index) => ({
+      seq: logStart + index,
+      observedAt: entry.observedAt ?? null,
+      text: entry.text,
+      certainty: entry.certainty ?? "unspecified"
+    }));
+    const transitions = data.transitions.slice(transitionStart, transitionStart + 100).map((entry, index) => ({
+      seq: transitionStart + index,
+      observedAt: entry.observedAt ?? null,
+      payload: entry
+    }));
+
+    if (!logs.length && !transitions.length && !hasSnapshotUpdate && !hasManualUpdate) return;
+
+    const payload = {
+      startedAt: data.startedAt,
+      page: data.page,
+      snapshotCount: snapshotSequence,
+      transitionCount: data.transitions.length,
+      latestSnapshot: data.snapshots.at(-1) || lastSnapshot,
+      manualFacts,
+      logs,
+      transitions
+    };
+
+    remoteSyncInFlight = true;
+    GM_xmlhttpRequest({
+      method: "POST",
+      url: `${remote.baseUrl}/v1/push/${remote.channel}`,
+      headers: { "Content-Type": "application/json" },
+      data: JSON.stringify(payload),
+      timeout: 10000,
+      onload: response => {
+        remoteSyncInFlight = false;
+        if (response.status >= 200 && response.status < 300) {
+          remote.logCursor = logStart + logs.length;
+          remote.transitionCursor = transitionStart + transitions.length;
+          remote.snapshotCursor = snapshotSequence;
+          remote.manualFactCursor = manualFacts.length;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+          status.textContent = `FEED CONECTADO · ${remote.logCursor} eventos sincronizados`;
+          const pending = remote.logCursor < data.logLines.length ||
+            remote.transitionCursor < data.transitions.length ||
+            remote.snapshotCursor < (data.snapshotSequence || data.snapshots.length) ||
+            remote.manualFactCursor < (data.manualFacts || []).length;
+          if (pending || remoteSyncAgain) {
+            remoteSyncAgain = false;
+            scheduleRemoteSync();
+          }
+        } else {
+          status.textContent = `FEED ERROR ${response.status} · reintentando`;
+          setTimeout(scheduleRemoteSync, 2500);
+        }
+      },
+      onerror: () => {
+        remoteSyncInFlight = false;
+        status.textContent = "FEED SIN CONEXIÓN · reintentando";
+        setTimeout(scheduleRemoteSync, 2500);
+      },
+      ontimeout: () => {
+        remoteSyncInFlight = false;
+        status.textContent = "FEED TIMEOUT · reintentando";
+        setTimeout(scheduleRemoteSync, 2500);
+      }
+    });
+  };
+
+  const configureFeed = () => {
+    const current = data.remoteSync?.baseUrl || "https://";
+    const entered = window.prompt("Pega la URL base de tu Cloudflare Worker (terminada en workers.dev):", current);
+    if (!entered) return;
+    const baseUrl = entered.trim().replace(/\\/+$/, "");
+    let parsed;
+    try { parsed = new URL(baseUrl); } catch {
+      window.alert("La URL no es válida.");
+      return;
+    }
+    if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".workers.dev")) {
+      window.alert("Usa la URL HTTPS de Cloudflare workers.dev.");
+      return;
+    }
+    data.remoteSync = {
+      baseUrl,
+      channel: randomChannel(),
+      logCursor: 0,
+      transitionCursor: 0,
+      snapshotCursor: 0,
+      manualFactCursor: 0
+    };
+    persist();
+    window.prompt("Este es tu enlace privado de lectura. Cópialo y envíamelo una sola vez en este chat:", remoteReadUrl());
+  };
+
+  const copyFeedUrl = async () => {
+    const value = remoteReadUrl();
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      status.textContent = "ENLACE DE LECTURA COPIADO";
+    } catch {
+      window.prompt("Copia este enlace privado y envíamelo en el chat:", value);
+    }
+  };
+
+  const markNormalSummonUsed = () => {
+    const turnLine = [...data.logLines].reverse().find(entry => /^Turn \\d+: \\[[^\\]]+\\]$/.test(entry.text || ""))?.text || null;
+    const turnMatch = turnLine?.match(/^Turn (\\d+): \\[(.+)\\]$/);
+    const turn = turnMatch ? Number(turnMatch[1]) : null;
+    const factKey = `normal_summon_used|player|${turn ?? "unknown"}`;
+    if (data.manualFacts.some(fact => fact.key === factKey)) {
+      status.textContent = "LA INVOCACIÓN NORMAL YA ESTÁ MARCADA EN ESTE TURNO";
+      return;
+    }
+    data.manualFacts.push({
+      key: factKey,
+      kind: "normal_summon_used",
+      side: "player",
+      turn,
+      turnPlayerLabel: turnMatch?.[2] ?? null,
+      observedAt: new Date().toISOString(),
+      provenance: "user_confirmed_panel_control"
+    });
+    persist();
+    status.textContent = `NS GASTADA · TURNO ${turn ?? "NO IDENTIFICADO"}`;
+  };
+
   const exportData = () => {
     captureBoard("manual_export");
     captureLogs();
@@ -256,6 +444,9 @@
     return button;
   };
   makeButton("Exportar partida", exportData);
+  makeButton("Conectar feed", configureFeed);
+  makeButton("Copiar enlace IA", copyFeedUrl);
+  makeButton("NS gastada", markNormalSummonUsed);
   const toggleButton = makeButton("Pausar", () => {
     active = !active;
     toggleButton.textContent = active ? "Pausar" : "Reanudar";
@@ -310,6 +501,7 @@
 
   lastSnapshot = readSnapshot();
   data.snapshots.push(lastSnapshot);
+  data.snapshotSequence += 1;
   data.diagnostics.push({
     observedAt: new Date().toISOString(),
     kind: "capture_started",
@@ -320,5 +512,5 @@
   });
   captureLogs();
   persist();
-  console.info("[YGO Capture] Captura automática iniciada. Usa 'Exportar partida' al terminar.", window.__ygoDuelCapture);
+  console.info("[YGO Capture] Captura automática iniciada. Conecta un feed para lectura web sin exportar archivos.", window.__ygoDuelCapture);
 })();
