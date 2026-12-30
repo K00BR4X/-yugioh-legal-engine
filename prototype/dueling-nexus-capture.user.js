@@ -360,7 +360,7 @@
     const current = data.remoteSync?.baseUrl || "https://";
     const entered = window.prompt("Pega la URL base de tu Cloudflare Worker (terminada en workers.dev):", current);
     if (!entered) return;
-    const baseUrl = entered.trim().replace(/\\/+$/, "");
+    const baseUrl = entered.trim().replace(/\/+$/, "");
     let parsed;
     try { parsed = new URL(baseUrl); } catch {
       window.alert("La URL no es válida.");
@@ -394,8 +394,8 @@
   };
 
   const markNormalSummonUsed = () => {
-    const turnLine = [...data.logLines].reverse().find(entry => /^Turn \\d+: \\[[^\\]]+\\]$/.test(entry.text || ""))?.text || null;
-    const turnMatch = turnLine?.match(/^Turn (\\d+): \\[(.+)\\]$/);
+    const turnLine = [...data.logLines].reverse().find(entry => /^Turn \d+: \[[^\]]+\]$/.test(entry.text || ""))?.text || null;
+    const turnMatch = turnLine?.match(/^Turn (\d+): \[(.+)\]$/);
     const turn = turnMatch ? Number(turnMatch[1]) : null;
     const factKey = `normal_summon_used|player|${turn ?? "unknown"}`;
     if (data.manualFacts.some(fact => fact.key === factKey)) {
