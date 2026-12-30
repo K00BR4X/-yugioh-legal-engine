@@ -220,7 +220,11 @@
     // A fresh Nexus duel clears/rebuilds the Event Log, which normally becomes
     // a shorter list beginning with "Duel started". Reset the cloud feed with
     // an explicit reset flag so the same private URL can be reused.
-    if (current[0] === "Duel started" && current.length < previousLogEntries.length) {
+    const previousIsPrefix = previousLogEntries.length <= current.length &&
+      previousLogEntries.every((line, index) => current[index] === line);
+    const currentIsPrefix = current.length <= previousLogEntries.length &&
+      current.every((line, index) => previousLogEntries[index] === line);
+    if (current[0] === "Duel started" && !previousIsPrefix && !currentIsPrefix) {
       const baseUrl = data.remoteSync?.baseUrl || null;
       const channel = data.remoteSync?.channel || null;
       data = {
