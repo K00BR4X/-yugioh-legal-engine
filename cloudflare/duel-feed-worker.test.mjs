@@ -16,7 +16,9 @@ function makeDb() {
       },
       async all() {
         if (sql.includes("FROM duel_logs")) {
-          return { results: [...logs.values()].filter(row => row.channel === values[0]).sort((a,b) => a.seq-b.seq).slice(0,2000) };
+          const rows = [...logs.values()].filter(row => row.channel === values[0]);
+          rows.sort((a,b) => sql.includes("ORDER BY seq DESC") ? b.seq-a.seq : a.seq-b.seq);
+          return { results: rows.slice(0,2000) };
         }
         if (sql.includes("FROM duel_transitions")) {
           return { results: [...transitions.values()].filter(row => row.channel === values[0]).sort((a,b) => b.seq-a.seq).slice(0,1000) };
