@@ -21,6 +21,81 @@ function parsePath(pathname) {
   return match ? { action: match[1], channel: match[2] } : null;
 }
 
+function safeJson(value, fallback = null) {
+  try { return value == null ? fallback : JSON.parse(value); }
+  catch { return fallback; }
+}
+
+function summarizeTransition(row) {
+  const payload = safeJson(row.payload_json, {});
+  const changes = Array.isArray(payload.changes) ? payload.changes : null;
+  return {
+    seq: row.seq,
+    observedAt: row.observed_at,
+    type: payload.type ?? payload.kind ?? payload.event ?? null,
+    reason: payload.reason ?? payload.label ?? null,
+    changeCount: changes ? changes.length : null,
+    summary: JSON.stringify(payload).slice(0, 500),
+  };
+}
+
+async function readFeedSummary(db, channel) {
+  const session = await db.prepare(
+    "SELECT started_at, updated_at, page, snapshot_count, transition_count, latest_snapshot_json FROM duel_sessions WHERE channel = ?"
+  ).bind(channel).first();
+
+  if (!session) return null;
+
+  const [logResult, transitionResult, logStats, transitionStats] = await Promise.all([
+    db.prepare(
+      "SELECT seq, observed_at, text, certainty FROM duel_logs WHERE channel = ? ORDER BY seq DESC LIMIT 5"
+    ).bind(channel).all(),
+    db.prepare(
+      "SELECT seq, observed_at, payload_json FROM duel_transitions WHERE channel = ? ORDER BY seq DESC LIMIT 5"
+    ).bind(channel).all(),
+    db.prepare(
+      "SELECT COUNT(*) AS total, MAX(seq) AS maxSeq FROM duel_logs WHERE channel = ?"
+    ).bind(channel).first(),
+    db.prepare(
+      "SELECT COUNT(*) AS total, MAX(seq) AS maxSeq FROM duel_transitions WHERE channel = ?"
+    ).bind(channel).first(),
+  ]);
+
+  const snapshot = safeJson(session.latest_snapshot_json);
+  const zones = Array.isArray(snapshot?.zones) ? snapshot.zones : [];
+
+  return {
+    schema: "ygo-live-feed-summary-v1",
+    updatedAt: session.updated_at,
+    session: {
+      startedAt: session.started_at,
+      page: session.page,
+      snapshotCount: session.snapshot_count,
+      transitionCount: session.transition_count,
+    },
+    snapshot: {
+      observedAt: snapshot?.observedAt ?? null,
+      zoneCount: zones.length,
+      occupiedZoneCount: zones.filter(zone => zone?.occupied === true).length,
+    },
+    logs: {
+      total: logStats?.total ?? 0,
+      maxSeq: logStats?.maxSeq ?? null,
+      latest: (logResult.results ?? []).map(row => ({
+        seq: row.seq,
+        observedAt: row.observed_at,
+        text: String(row.text ?? "").slice(0, 500),
+        certainty: row.certainty,
+      })),
+    },
+    transitions: {
+      total: transitionStats?.total ?? 0,
+      maxSeq: transitionStats?.maxSeq ?? null,
+      latest: (transitionResult.results ?? []).map(summarizeTransition),
+    },
+  };
+}
+
 async function readFeed(db, channel) {
   const session = await db.prepare(
     "SELECT channel, started_at, updated_at, page, snapshot_count, transition_count, latest_snapshot_json, manual_facts_json FROM duel_sessions WHERE channel = ?"
@@ -84,7 +159,10 @@ export default {
     if (!env.DB) return json({ error: "database_binding_missing", expectedBinding: "DB" }, 500);
 
     if (request.method === "GET" && route.action === "read") {
-      const feed = await readFeed(env.DB, route.channel);
+      const summaryOnly = url.searchParams.get("summary") === "1";
+      const feed = summaryOnly
+        ? await readFeedSummary(env.DB, route.channel)
+        : await readFeed(env.DB, route.channel);
       return feed ? json(feed) : json({ error: "feed_not_found" }, 404);
     }
 
